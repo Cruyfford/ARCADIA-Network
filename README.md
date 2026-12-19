@@ -55,3 +55,6 @@ The new interface uses generated original sci-fi artwork in web/assets, not game
 
 ## PS4 development client
 See [PS4 companion build and local test instructions](console/ps4/README.md). Until the build and physical device tests succeed, do not claim PS4 hardware compatibility.
+
+## PS4 multi-firmware integration groundwork
+See the [ARCADIA diagnostic PRX compatibility probe](console/ps4-plugin/README.md). It is a separate read-only compatibility stage with runtime firmware classification, host lifecycle tests, and a dedicated cross-build workflow. No system integration or game networking is enabled until a physical-device compatibility profile has been verified.

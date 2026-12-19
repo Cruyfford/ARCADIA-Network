@@ -1,0 +1,46 @@
+name: ARCADIA PS4 compatibility PRX (diagnostic)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'console/ps4-plugin/**'
+      - '.github/workflows/build-ps4-plugin.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test firmware parser and plugin lifecycle on Linux
+        run: make -C console/ps4-plugin check
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18
+      - name: Fetch pinned OpenOrbis SDK and GoldHEN CRT
+        run: |
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o "$RUNNER_TEMP/oo.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/oo.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/oo"
+          tar xzf "$RUNNER_TEMP/oo.tar.gz" -C "$RUNNER_TEMP/oo"
+          SDK="$(find "$RUNNER_TEMP/oo" -name link.x -type f -print -quit)"
+          test -n "$SDK"
+          echo "OO_PS4_TOOLCHAIN=$(dirname "$SDK")" >> "$GITHUB_ENV"
+          curl -fL --retry 3 https://raw.githubusercontent.com/GoldHEN/GoldHEN_Plugins_SDK/bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7/crt/crtprx.c -o "$RUNNER_TEMP/crtprx.c"
+          test "$(git hash-object "$RUNNER_TEMP/crtprx.c")" = "6d143da6fc4f2b6b357123ef5dbf9eb182d17de2"
+          echo "GOLDHEN_CRT=$RUNNER_TEMP/crtprx.c" >> "$GITHUB_ENV"
+          curl -fL --retry 3 https://raw.githubusercontent.com/GoldHEN/GoldHEN_Plugins_SDK/bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7/LICENSE -o console/ps4-plugin/build/GoldHEN-LICENSE.txt
+          test "$(git hash-object console/ps4-plugin/build/GoldHEN-LICENSE.txt)" = "2cfe87bee2941af7b3bb82b2bb492f5f1e29757c"
+      - name: Build diagnostic PRX
+        run: make -C console/ps4-plugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARCADIA-PS4-compatibility-probe-v0.1
+          path: |
+            console/ps4-plugin/build/arcadia_compat.prx
+            console/ps4-plugin/build/arcadia_compat.prx.sha256
+            console/ps4-plugin/README.md
+            console/ps4-plugin/build/GoldHEN-LICENSE.txt
+          if-no-files-found: error

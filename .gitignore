@@ -17,3 +17,6 @@ console/ps4/eboot.bin
 console/ps4/pkg.gp4
 console/ps4/*.pkg
 console/ps4/*.pkg.sha256
+
+# Generated PS4 diagnostic plugin builds
+console/ps4-plugin/build/
