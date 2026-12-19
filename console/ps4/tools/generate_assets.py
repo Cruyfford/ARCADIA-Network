@@ -1,4 +1,4 @@
-"""Deterministic native console resources, original art and OFL Manrope type."""
+"""Native preview scene and OFL Manrope type; UI itself is a separate transparent layer."""
 from pathlib import Path
 import shutil
 import struct
@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 base=Path(__file__).resolve().parents[1]
 resources=base/"resources"; assets=base/"assets"; sce=base/"sce_sys"; build=base/"build"
 for p in (assets,sce,build): p.mkdir(exist_ok=True)
-source=Image.open(resources/"diamond.webp").convert("RGB")
+source=Image.open(base.parents[1]/"web"/"assets"/"hero.webp").convert("RGB")
 ImageOps.fit(source,(1280,720)).save(assets/"hero.bmp")
 
 # Antialiased RGBA glyph atlas saved as BMP V4 (explicit alpha bitfield, BGRA).
@@ -38,7 +38,7 @@ assert len(dib)==108
  "\n};\n#endif\n")
 shutil.copyfile(resources/"OFL.txt",assets/"font-license.txt")
 
-# Launcher art: recognizable original diamond mark, not Sony branding.
+# Launcher art uses the original ARCADIA scene, not a diamond photo or Sony branding.
 icon=ImageOps.fit(source,(512,512),centering=(0.8,0.5)).convert("RGBA")
 overlay=Image.new("RGBA",icon.size,(0,0,0,0)); idraw=ImageDraw.Draw(overlay)
 for y in range(320,512):idraw.line((0,y,512,y),fill=(2,5,12,min(245,(y-320)*2)))

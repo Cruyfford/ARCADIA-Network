@@ -2,7 +2,7 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.6.0 — development preview
+## Version 0.6.1 — development preview
 
 - Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
@@ -70,3 +70,7 @@ The PS4 companion now explicitly loads the bundled ARCADIA network PRX into its 
 
 ## PS4 Diamond 2026 visual refresh (v0.6)
 Original diamond-inspired artwork, a proportional antialiased Manrope atlas (SIL OFL, license included), native rounded glass cards, high-contrast controller focus, refreshed pairing, live room list and session panel. Only the original ARCADIA UI is changed; network PRX and demo protocol remain compatible with v0.5. Requires physical PS4 testing. The graphics use native SDL2 rendering; no Sony interface or assets are included.
+
+
+## Clear-glass layer (v0.6.1)
+The literal diamond photograph was removed from the active console UI. The UI draws a separately composited alpha layer: translucent card fills and independent silver outlines, with no full-screen opaque background or dimmer. The standalone test host uses the original ARCADIA scene beneath that layer. The session panel suppresses underlying network text to avoid collisions; the scene itself remains visible. This is native SDL composition within our own host; it does not create a transparent PS4 system-shell window or overlay other applications. The PRX ABI and network behavior are unchanged.

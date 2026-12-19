@@ -45,20 +45,25 @@ static void box(int x,int y,int w,int h,int r,int g,int b,int a){SDL_Rect d={x,y
 /* True alpha, proportional Manrope glyph atlas. */
 static void type(int x,int y,int size,int bold,const char*s,int r,int g,int b,int limit){
  if(!font||size<1)return;
- SDL_SetTextureColorMod(font,r,g,b);
  int end=x+limit;
- for(;*s;s++){
-  unsigned int v=(unsigned char)*s;int n=(v>=32&&v<=126)?(int)v-32:'?'-32;
-  int advance=(ui_advances[bold?1:0][n]*size+UI_FONT_PX/2)/UI_FONT_PX;
-  if(x+advance>end||x+advance>W-20)break;
-  SDL_Rect src={(n%16)*UI_CELL_W,((n/16)+(bold?6:0))*UI_CELL_H,UI_CELL_W,UI_CELL_H};
-  SDL_Rect dst={x,y,UI_CELL_W*size/UI_FONT_PX,UI_CELL_H*size/UI_FONT_PX};
-  SDL_RenderCopy(renderer,font,&src,&dst);x+=advance;
+ /* A subtle text shadow keeps the clear layer readable over brighter scenes. */
+ for(int pass=0;pass<2;pass++){
+  int px=x;
+  SDL_SetTextureColorMod(font,pass?r:3,pass?g:8,pass?b:14);
+  SDL_SetTextureAlphaMod(font,pass?255:180);
+  for(const char*p=s;*p;p++){
+   unsigned int v=(unsigned char)*p;int n=(v>=32&&v<=126)?(int)v-32:'?'-32;
+   int advance=(ui_advances[bold?1:0][n]*size+UI_FONT_PX/2)/UI_FONT_PX;
+   if(px+advance>end||px+advance>W-20)break;
+   SDL_Rect src={(n%16)*UI_CELL_W,((n/16)+(bold?6:0))*UI_CELL_H,UI_CELL_W,UI_CELL_H};
+   SDL_Rect dst={px+(pass?0:1),y+(pass?0:2),UI_CELL_W*size/UI_FONT_PX,UI_CELL_H*size/UI_FONT_PX};
+   SDL_RenderCopy(renderer,font,&src,&dst);px+=advance;
+  }
  }
 }
 static void txt(int x,int y,int size,const char*s,int r,int g,int b){type(x,y,size,0,s,r,g,b,W-x-20);}
 static void title(int x,int y,int size,const char*s,int limit){type(x,y,size,1,s,240,248,255,limit);}
-static void muted(int x,int y,int size,const char*s){txt(x,y,size,s,164,185,200);}
+static void muted(int x,int y,int size,const char*s){txt(x,y,size,s,199,218,231);}
 static void line(int x1,int y1,int x2,int y2,int r,int g,int b,int a){
  color(r,g,b,a);SDL_RenderDrawLine(renderer,x1,y1,x2,y2);
 }
@@ -75,10 +80,39 @@ static void round_box(int x,int y,int w,int h,int radius,int r,int g,int b,int a
   SDL_RenderDrawLine(renderer,x+inset,y+h-i-1,x+w-inset-1,y+h-i-1);
  }
 }
-static void glass(int x,int y,int w,int h,int focus){
- round_box(x,y,w,h,16,focus?135:63,focus?220:91,focus?246:111,focus?245:150);
- round_box(x+(focus?2:1),y+(focus?2:1),w-(focus?4:2),h-(focus?4:2),15,focus?19:10,focus?46:22,focus?61:35,focus?248:226);
+/* Real translucent composition: a single low-alpha fill with an independent
+ * silver outline. No precomputed opaque "glass" texture or double fill. */
+static int inset_at(int radius,int row){
+ int dy=radius-row-1,dx=radius;
+ while(dx>0&&dx*dx+dy*dy>radius*radius)dx--;
+ return radius-dx;
 }
+static void frame(int x,int y,int w,int h,int radius,int r,int g,int b,int alpha,int thickness){
+ if(w<2||h<2)return;
+ if(radius*2>h)radius=h/2;if(radius*2>w)radius=w/2;
+ for(int t=0;t<thickness;t++){
+  int xx=x+t,yy=y+t,ww=w-2*t,hh=h-2*t,rr=radius-t;
+  if(rr<1||ww<2||hh<2)break;
+  line(xx+rr,yy,xx+ww-rr-1,yy,r,g,b,alpha);
+  line(xx+rr,yy+hh-1,xx+ww-rr-1,yy+hh-1,r,g,b,alpha);
+  line(xx,yy+rr,xx,yy+hh-rr-1,r,g,b,alpha);
+  line(xx+ww-1,yy+rr,xx+ww-1,yy+hh-rr-1,r,g,b,alpha);
+  int previous=rr;
+  for(int i=0;i<rr;i++){
+   int k=inset_at(rr,i);
+   line(xx+k,yy+i,xx+previous,yy+i,r,g,b,alpha);
+   line(xx+ww-previous-1,yy+i,xx+ww-k-1,yy+i,r,g,b,alpha);
+   line(xx+k,yy+hh-i-1,xx+previous,yy+hh-i-1,r,g,b,alpha);
+   line(xx+ww-previous-1,yy+hh-i-1,xx+ww-k-1,yy+hh-i-1,r,g,b,alpha);
+   previous=k;
+  }
+ }
+}
+static void glass_alpha(int x,int y,int w,int h,int focus,int opacity){
+ round_box(x,y,w,h,16,9,22,35,opacity);
+ frame(x,y,w,h,16,focus?184:170,focus?239:204,focus?255:223,focus?240:128,focus?2:1);
+}
+static void glass(int x,int y,int w,int h,int focus){glass_alpha(x,y,w,h,focus,focus?79:53);}
 static void diamond(int x,int y,int size,int r,int g,int b){
  color(r,g,b,255);
  for(int i=-size;i<=size;i++){
@@ -115,7 +149,7 @@ static void icon(int x,int y,int kind,int active){
 }
 static void button_key(int x,int y,const char*key,const char*label){
  int w=key[1]?64:28;
- round_box(x,y,w,28,8,42,62,78,240);
+ round_box(x,y,w,28,8,17,36,51,70);frame(x,y,w,28,8,170,203,224,120,1);
  title(x+6,y-2,15,key,w-9);
  muted(x+w+9,y-3,16,label);
 }
@@ -226,23 +260,23 @@ static SDL_Texture*load(const char*path,int alpha){
 static void nav_card(int i,int y,const char*label,const char*detail){
  int active=i==select_item;
  glass(56,y,450,67,active);
- round_box(68,y+11,45,45,12,active?26:20,active?65:39,active?84:53,240);
+ round_box(68,y+11,45,45,12,14,36,54,active?73:34);frame(68,y+11,45,45,12,155,205,230,active?150:72,1);
  icon(90,y+33,i,active);
  title(128,y+3,23,label,350);
  muted(129,y+33,15,detail);
  if(active){line(472,y+27,481,y+33,180,244,255,255);line(481,y+33,472,y+39,180,244,255,255);}
 }
 static void footer(const char*mode){
- box(0,645,W,75,4,10,18,246);line(46,645,1234,645,74,110,136,150);
- type(55,653,17,0,notice,197,215,226,1157);
- type(55,681,14,0,mode,128,151,170,1160);
+ line(46,645,1234,645,180,207,226,95);
+ type(55,653,17,0,notice,223,238,247,1157);
+ type(55,681,14,0,mode,190,212,229,1160);
 }
 static void draw_header(void){
- box(0,0,W,88,1,7,14,224);
+ line(46,88,1234,88,180,207,226,75);
  diamond(59,43,20,112,201,230);
  title(94,17,27,"ARCADIA",240);
  type(97,48,12,1,"NETWORK",149,183,200,140);
- round_box(938,23,291,42,14,12,27,40,224);
+ round_box(938,23,291,42,14,8,20,35,68);frame(938,23,291,42,14,179,209,230,96,1);
  dot(958,44,5,api.handle?88:245,api.handle?220:172,api.handle?188:111);
  type(974,22,17,1,api.handle?"Module ready":"Module unavailable",218,237,247,245);
  if(worker){dot(1211,44,5,141,227,255);}
@@ -278,14 +312,13 @@ static void draw_home(void){
  for(int i=start;i<client.count&&i<start+5;i++){
   int y=261+(i-start)*67;ArcadiaRoomView*r=&client.rooms[i];
   int active=i+4==select_item;
-  round_box(550,y,448,57,11,active?104:38,active?212:65,active?238:84,active?240:200);
-  round_box(552,y+2,444,53,10,active?21:9,active?58:24,active?76:37,active?245:224);
+  glass_alpha(550,y,448,57,active,active?116:96);
   diamond(580,y+29,10,active?161:92,active?236:169,active?255:199);
   type(605,y+2,21,1,r->name,242,250,255,288);
   snprintf(label,sizeof label,"%d / %d players",r->players,r->capacity);
   muted(605,y+29,14,label);
   int count=r->capacity>0?r->players*96/r->capacity:0;if(count>96)count=96;if(count<0)count=0;
-  round_box(874,y+25,96,6,3,51,73,89,255);
+  round_box(874,y+25,96,6,3,222,242,255,85);
   if(count)round_box(874,y+25,count,6,3,122,219,238,255);
   
  }
@@ -303,8 +336,8 @@ static void draw_setup(void){
   type(x+10,301,30,1,ch,242,251,255,32);
  }
  muted(77,370,16,"Port 8765  /  Private IPv4 only");
- round_box(76,422,253,62,15,183,231,245,255);
- type(95,434,25,1,"Connect and link",7,25,37,230);
+ glass_alpha(76,422,253,62,1,96);
+ type(95,434,25,1,"Connect and link",221,250,255,230);
  button_key(58,570,"X","Connect");button_key(203,570,"O","Exit");
  muted(58,610,15,"Left / Right: select digit     Up / Down: change");
  footer("PS4 development preview  /  Trusted local network");
@@ -326,11 +359,13 @@ static void draw_pair(void){
 }
 static void draw_arena(void){
  char label[96];
- title(55,103,40,"Live session",780);
- snprintf(label,sizeof label,"Room %.12s   /   Original ARCADIA demo",client.active_room);
- muted(58,157,17,label);
+ if(!overlay){
+  title(55,103,40,"Live session",780);
+  snprintf(label,sizeof label,"Room %.12s   /   Original ARCADIA demo",client.active_room);
+  muted(58,157,17,label);
+ }
  glass(54,195,826,380,0);
- round_box(66,206,802,358,13,6,17,28,247);
+ round_box(66,206,802,358,13,5,15,27,30);
  for(int i=0;i<=10;i++){
   line(84+i*78,209,84+i*78,557,71,109,131,64);
   line(69,210+i*34,866,210+i*34,71,109,131,64);
@@ -338,11 +373,12 @@ static void draw_arena(void){
  for(int i=0;i<peer_count;i++)if(peers[i].id!=client.user_id){
   int x=arena_canvas_x(peers[i].x),y=arena_canvas_y(peers[i].y)+8;
   diamond(x,y,10,83,220,193);snprintf(label,sizeof label,"P%d",peers[i].id);
-  type(x+14,y-16,15,1,label,136,246,217,65);
+  if(!overlay)type(x+14,y-16,15,1,label,136,246,217,65);
  }
  int mx=arena_canvas_x(local.x),my=arena_canvas_y(local.y)+8;
  diamond(mx,my,13,126,200,249);
- type(mx+17,my-19,16,1,"YOU",225,250,255,80);
+ if(!overlay)type(mx+17,my-19,16,1,"YOU",225,250,255,80);
+ if(!overlay){
  glass(900,195,327,380,0);
  type(922,210,15,1,"ACTIVE SESSION",141,204,224,280);
  snprintf(label,sizeof label,"%d",peer_count);
@@ -354,9 +390,10 @@ static void draw_arena(void){
  dot(930,488,5,api.handle?88:245,api.handle?220:172,api.handle?188:111);
  type(943,473,18,1,api.handle?"Ready":"Unavailable",186,238,242,245);
  button_key(58,598,"OPT","Session panel");button_key(338,598,"O","Lobby");muted(553,600,16,"D-pad to move");
+ }
  if(overlay){
-  box(0,88,W,557,2,7,14,207);
-  glass(316,145,648,417,1);
+  /* The session frame is localized; the surrounding scene remains visible. */
+  glass_alpha(316,145,648,417,1,116);
   type(346,163,15,1,"ARCADIA NETWORK",151,216,234,570);
   title(344,190,40,"Session panel",570);
   line(345,252,932,252,65,115,138,190);
@@ -371,12 +408,17 @@ static void draw_arena(void){
  }
  footer("PS4 development preview  /  Original demo, not commercial game support");
 }
+/* Only the local standalone test host paints a scene. UI drawing does not
+ * clear the target or paint a full-screen opaque sheet. A real system-shell
+ * integration would be separate work, not implied by alpha composition. */
+static void draw_ui_layers(void){
+ draw_header();
+ switch(screen){case SETUP:draw_setup();break;case PAIR:draw_pair();break;case ARENA:draw_arena();break;default:draw_home();}
+}
 static void draw(void){
  color(3,8,14,255);SDL_RenderClear(renderer);
  if(hero){SDL_Rect dst={0,0,W,H};SDL_RenderCopy(renderer,hero,NULL,&dst);}
- box(0,0,W,H,1,6,13,screen==HOME?102:screen==ARENA?160:20);
- draw_header();
- switch(screen){case SETUP:draw_setup();break;case PAIR:draw_pair();break;case ARENA:draw_arena();break;default:draw_home();}
+ draw_ui_layers();
 }
 int main(int argc,char**argv){(void)argc;(void)argv;
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK)!=0)return 1;
