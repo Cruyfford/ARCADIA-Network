@@ -7,10 +7,12 @@ The probe imports the user-mode version API via the OpenOrbis SDK, decodes the r
 
 | Target | Current status |
 |---|---|
-| 5.05, 6.71, 6.72, 9.00, 9.60, 10.00, 10.01, 10.50, 10.70, 10.71, 11.00 | Reference targets listed by GoldHEN v2.4b18; host parser and lifecycle simulations pass; physical devices untested |
-| Other older, newer or future jailbroken firmware | Diagnostic-only when a compatible loader/API is available; not claimed compatible |
-| Unknown/malformed/spoofed version or missing API | No system integration; do not install on a device lacking a compatible loader |
+| 48 GoldHEN reference versions from 5.05 through 14.04 | classified by the shared catalog; host tests pass, physical device tests pending |
+| 8 historical HEN/Mira research targets, including 1.76 experimental | reference only, may require a separate legacy toolchain/loader |
+| Other older, newer or future reported firmware | unlisted, never treated as confirmed; app-level capability checks can be attempted only on an already working homebrew host |
+| Unknown/malformed/spoofed version or missing API | no system integration |
 
+See the [exact reference matrix with source links](../../docs/PS4-FIRMWARE-MATRIX.md).
 Reference: [GoldHEN releases](https://github.com/GoldHEN/GoldHEN/releases), [Plugin SDK (MIT)](https://github.com/GoldHEN/GoldHEN_Plugins_SDK), [plugin template](https://github.com/GoldHEN/GoldHEN_Plugins_Repository/tree/main/plugin_src/plugin_template).
 
 ## Build and verify

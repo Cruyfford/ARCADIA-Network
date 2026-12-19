@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'console/ps4-link/**'
+      - 'console/ps4-plugin/src/compat.*'
+      - 'console/ps4-plugin/src/firmware_targets.inc'
       - 'tests/test_shell_link.py'
       - '.github/workflows/build-ps4-link.yml'
 permissions:
@@ -45,8 +47,8 @@ jobs:
         run: make -C console/ps4-link
       - uses: actions/upload-artifact@v4
         with:
-          name: ARCADIA-Shell-Link-PS4-v0.1.0
+          name: ARCADIA-Shell-Link-PS4-v0.2.0
           path: |
-            console/ps4-link/ARCADIA-Shell-Link-PS4-v0.1.0.pkg
-            console/ps4-link/ARCADIA-Shell-Link-PS4-v0.1.0.pkg.sha256
+            console/ps4-link/ARCADIA-Shell-Link-PS4-v0.2.0.pkg
+            console/ps4-link/ARCADIA-Shell-Link-PS4-v0.2.0.pkg.sha256
           if-no-files-found: error

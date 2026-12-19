@@ -53,13 +53,14 @@ jobs:
           grep -q ' arcadia_net_read$' "$RUNNER_TEMP/network-symbols.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: ARCADIA-PS4-network-PRX-v0.3
+          name: ARCADIA-PS4-network-PRX-v0.3-multifirmware
           path: |
             console/ps4-plugin/build/arcadia_compat.prx
             console/ps4-plugin/build/arcadia_compat.prx.sha256
             console/ps4-plugin/build/arcadia_network.prx
             console/ps4-plugin/build/arcadia_network.prx.sha256
             console/ps4-plugin/src/network.h
+            console/ps4-plugin/src/firmware_targets.inc
             console/ps4-plugin/README.md
             console/ps4-plugin/build/GoldHEN-LICENSE.txt
           if-no-files-found: error

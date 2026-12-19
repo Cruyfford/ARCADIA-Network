@@ -13,7 +13,7 @@ typedef int32_t (*ArcadiaLncLaunch)(const char *,const char *[],LncAppParam *);
 static ArcadiaLncLaunch launcher;
 static int32_t module_handle=-1;
 
-static int32_t launch_arcadia(uint32_t user){
+static int32_t resolve_launcher(void){
  if(!launcher){
   if(module_handle<0){
    int result=0;
@@ -28,6 +28,21 @@ static int32_t launch_arcadia(uint32_t user){
   if(!symbol||sizeof launcher!=sizeof symbol)return -1;
   memcpy(&launcher,&symbol,sizeof launcher);
  }
+ return 0;
+}
+ArcadiaLinkProbe arcadia_link_probe(void){
+ ArcadiaLinkProbe out={0};
+ int32_t user=-1;
+ out.user_rc=sceUserServiceGetForegroundUser(&user);
+ out.user_ok=out.user_rc>=0&&user>=0&&user!=0xff;
+ out.native_rc=resolve_launcher();
+ out.module_ok=module_handle>=0;
+ out.symbol_ok=out.native_rc==0&&launcher!=NULL;
+ return out;
+}
+static int32_t launch_arcadia(uint32_t user){
+ int32_t rc=resolve_launcher();
+ if(rc<0)return rc;
  LncAppParam p;
  memset(&p,0,sizeof p);
  p.size=sizeof p;p.user_id=user;p.LaunchAppCheck_flag=LaunchApp_None;

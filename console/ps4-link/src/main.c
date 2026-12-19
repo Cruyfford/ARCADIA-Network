@@ -36,7 +36,12 @@ int main(void){
  if(!font){if(hero)SDL_DestroyTexture(hero);SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();return 4;}
  SDL_SetTextureBlendMode(font,SDL_BLENDMODE_BLEND);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
  SDL_Joystick *pad=SDL_NumJoysticks()>0?SDL_JoystickOpen(0):NULL;
- char detail[128]="Install ARCADIA Network v0.6.2 before using this test.";
+ char detail[128]="Install ARCADIA Network v0.6.3 before testing.";
+ char version_line[176];
+ ArcadiaCompatibility fw=arcadia_link_firmware();
+ if(fw.group==ARCADIA_FW_UNKNOWN)snprintf(version_line,sizeof version_line,"Reported firmware: unavailable / capability test still available");
+ else snprintf(version_line,sizeof version_line,"Reported %u.%02u  /  %s",fw.major,fw.minor,arcadia_firmware_group_name(fw.group));
+ char capability[128]="Triangle: check launch capabilities without opening ARCADIA.";
  int quit=0,requested=0;
  /* SDL may already own the service. A second initialization can report
     already-initialized, which is fine; the real query determines availability. */
@@ -49,6 +54,13 @@ int main(void){
    int select=(e.type==SDL_JOYBUTTONDOWN&&e.jbutton.button==0)||(e.type==SDL_KEYDOWN&&!e.key.repeat&&e.key.keysym.sym==SDLK_RETURN);
    int back=(e.type==SDL_JOYBUTTONDOWN&&e.jbutton.button==1)||(e.type==SDL_KEYDOWN&&!e.key.repeat&&e.key.keysym.sym==SDLK_ESCAPE);
    if(back)quit=1;
+   int check=(e.type==SDL_JOYBUTTONDOWN&&e.jbutton.button==3)||(e.type==SDL_KEYDOWN&&!e.key.repeat&&e.key.keysym.sym==SDLK_t);
+   if(check&&!quit&&!requested){
+    ArcadiaLinkProbe p=arcadia_link_probe();
+    snprintf(capability,sizeof capability,"User %s / Module %s / Export %s / 0x%08X",
+             p.user_ok?"OK":"--",p.module_ok?"OK":"--",p.symbol_ok?"OK":"--",(unsigned)(p.user_ok?p.native_rc:p.user_rc));
+    snprintf(detail,sizeof detail,"%s",p.user_ok&&p.module_ok&&p.symbol_ok?"Capabilities found; physical compatibility still unverified.":"Capabilities missing; do not modify system settings.");
+   }
    if(select&&!quit&&!requested){
     ArcadiaLinkResult result=arcadia_link_ps4(1);
     if(result.status==ARC_LINK_ACCEPTED){
@@ -63,18 +75,19 @@ int main(void){
   }
   SDL_SetRenderDrawColor(r,4,11,21,255);SDL_RenderClear(r);
   if(hero){SDL_Rect d={0,0,W,H};SDL_RenderCopy(r,hero,NULL,&d);}
-  SDL_Rect panel={54,115,850,432};
+  SDL_Rect panel={54,115,1080,464};
   SDL_SetRenderDrawColor(r,8,20,33,96);SDL_RenderFillRect(r,&panel);
   SDL_SetRenderDrawColor(r,164,225,249,165);SDL_RenderDrawRect(r,&panel);
   text(r,font,79,137,19,1,"ARCADIA NETWORK");
   text(r,font,78,177,46,1,"Shell Link");
-  text(r,font,80,255,20,0,"Test PS4 system-service launch for our installed title.");
-  text(r,font,80,300,20,0,"No PSN changes. No system patches.");
+  text(r,font,80,255,21,0,version_line);
+  text(r,font,80,302,19,0,capability);
   SDL_Rect button={80,366,435,74};SDL_SetRenderDrawColor(r,16,40,61,72);SDL_RenderFillRect(r,&button);
   SDL_SetRenderDrawColor(r,180,240,255,225);SDL_RenderDrawRect(r,&button);
   text(r,font,98,379,26,1,requested?"Launch request accepted":"X   Open ARCADIA Network");
-  text(r,font,80,477,17,0,detail);
-  text(r,font,79,581,20,0,"O  Exit     /     Experimental launch test");
+  text(r,font,80,477,19,0,detail);
+  text(r,font,80,525,16,0,"Device verification pending. No system patches or PSN changes.");
+  text(r,font,79,610,20,0,"Triangle  Probe     /     O  Exit");
   SDL_UpdateWindowSurface(w);SDL_Delay(16);
  }
  if(pad)SDL_JoystickClose(pad);if(hero)SDL_DestroyTexture(hero);

@@ -1,4 +1,4 @@
-# ARCADIA Shell Link v0.1.0 — system-service launch experiment
+# ARCADIA Shell Link v0.2.0 — system-service launch experiment
 
 This separate homebrew PKG, title ID ARCA00002, tests a native system launch
 request for the already installed ARCADIA Network PKG (ARCA00001). The user
@@ -12,10 +12,10 @@ title launching are included. No commercial games are modified.
 
 Build: `make -C console/ps4-link` with the pinned OpenOrbis SDK and packaging
 dependencies. The dedicated GitHub Actions workflow builds the separate PKG
-and tests the portable launch controller. It does not change Network v0.6.2.
+and tests the portable launch controller. It does not change Network v0.6.3.
 
 ## Physical PS4 test
-1. Install the successful Network v0.6.2 PKG (ARCA00001) and start it once
+1. Install the successful Network v0.6.3 PKG (ARCA00001) and start it once
    manually, confirming it opens; close it normally.
 2. Install the separate Shell Link PKG (ARCA00002) on your own compatible
    homebrew-enabled PS4. It appears as a separate title in the home menu.
@@ -55,3 +55,15 @@ resolution is reported as a launch error. The system user (0xFF) is rejected.
 See https://github.com/ItsJokerZz/OOSDK_LibLncUtil for independent evidence of
 the typed LncUtil launch interface. This remains an experiment with an
 unverified on-console ABI; no direct memory offsets are used.
+
+
+## Across firmware versions (v0.2.0)
+The application automatically attempts an optional reported firmware query
+only from an already loaded libkernel module. If unavailable or malformed,
+the screen says so and the explicit launch test is still available. A
+reported version (which may be spoofed) never authorizes system integration.
+Press Triangle to check the local foreground user, LncUtil module and
+launch export without issuing a launch request. Press X for one deliberate
+launch request; the app does not launch arbitrary titles. A found symbol
+does not prove the ABI, permissions, or successful launch. Photograph the
+reported version and capability result for each device test.

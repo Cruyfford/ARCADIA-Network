@@ -2,7 +2,7 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.6.2 — development preview
+## Version 0.6.3 — development preview
 
 - Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
@@ -78,10 +78,20 @@ The literal diamond photograph was removed from the active console UI. The UI dr
 ## Quick panel and reusable overlay SDK (v0.6.2)
 The session's Options panel is a compact independent UI layer with Resume, five levels of transparency (including zero interior fill), and Return to lobby. A small portable overlay component emits bounded render commands into an explicitly cooperating host's frame and consumes only controls explicitly forwarded while open; it never clears or presents the host scene, installs system hooks, or accesses network credentials. The SDL2 test host uses this same component. Tests verify hidden no-op rendering, bounded commands, opacity, input and navigation. The panel is not yet a PS4 shell overlay: device-specific integration and firmware certification remain pending.
 
-## Shell Link (separate v0.1.0 experiment)
+## Shell Link (separate v0.2.0 experiment)
 See [ARCADIA Shell Link](console/ps4-link/README.md). This standalone package
 uses the PS4 system-service launch API to request opening the installed
 ARCADIA Network title with the active local user, only on explicit selection.
-It reports the actual return code and stays separate from Network v0.6.2.
+It reports the actual return code and stays separate from Network v0.6.3.
 No PSN or ShellUI changes are made; hardware testing and a compatible
 shell-extension adapter are still needed before a menu entry can be added.
+
+
+## Multi-firmware development target (v0.6.3)
+The shared firmware catalog now includes 48 GoldHEN reference targets
+through 14.04 and eight historical HEN/Mira research targets. Shell Link
+v0.2.0 optionally queries the reported firmware from an already loaded
+libkernel module and lets the user probe the foreground-user, launch module
+and export without launching. Unknown versions are not blocked from the
+explicit homebrew launch test but are not claimed compatible. System-shell
+integration remains disabled across all targets. See [compatibility matrix](docs/PS4-FIRMWARE-MATRIX.md).

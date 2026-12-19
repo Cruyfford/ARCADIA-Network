@@ -12,7 +12,7 @@ all: $(PRX) $(PRX).sha256 $(NET_PRX) $(NET_PRX).sha256
 build:
 	mkdir -p $@
 
-build/%.o: src/%.c src/compat.h | build
+build/%.o: src/%.c src/compat.h src/firmware_targets.inc | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
 build/plugin_net.o: src/plugin.c src/compat.h | build

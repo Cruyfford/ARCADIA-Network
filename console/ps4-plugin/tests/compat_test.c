@@ -32,20 +32,29 @@ static void check(uint32_t raw, unsigned major, unsigned minor, ArcadiaFirmwareG
     assert(arcadia_reported_firmware() == 0);
 }
 int main(void) {
-    static const struct { uint32_t raw; unsigned major, minor; } reference[] = {
-        {0x05050001,5,5}, {0x06710001,6,71}, {0x06720001,6,72},
-        {0x09000001,9,0}, {0x09600001,9,60}, {0x10000001,10,0},
-        {0x10010001,10,1}, {0x10500001,10,50}, {0x10700001,10,70},
-        {0x10710001,10,71}, {0x11000001,11,0}
+    /* Each explicit reference is validated through the real parser and plugin
+       lifecycle, including raw BCD encoding and disabled system integration. */
+    static const struct { unsigned version; ArcadiaFirmwareGroup group; } reference[] = {
+#define ARCADIA_TARGET(version, group) {version, group},
+#include "firmware_targets.inc"
+#undef ARCADIA_TARGET
     };
-    for (size_t i = 0; i < sizeof(reference)/sizeof(reference[0]); ++i)
-        check(reference[i].raw, reference[i].major, reference[i].minor, ARCADIA_FW_GOLDHEN_REFERENCE);
-    check(0x04740001,4,74,ARCADIA_FW_UNLISTED);
-    check(0x05070001,5,7,ARCADIA_FW_UNLISTED);
-    check(0x07020001,7,2,ARCADIA_FW_UNLISTED);
-    check(0x07550001,7,55,ARCADIA_FW_UNLISTED);
-    check(0x12000001,12,0,ARCADIA_FW_UNLISTED);
-    check(0x13520001,13,52,ARCADIA_FW_UNLISTED);
+    assert(sizeof(reference)/sizeof(reference[0])==56);
+    for(size_t i=0;i<sizeof(reference)/sizeof(reference[0]);i++){
+        unsigned v=reference[i].version, major=v/100, minor=v%100;
+        uint32_t raw=(uint32_t)((major/10)<<28)|((major%10)<<24)|((minor/10)<<20)|((minor%10)<<16)|1u;
+        check(raw,major,minor,reference[i].group);
+    }
+    /* Known regressions across source tiers, independent of catalog loop. */
+    check(0x05050001,5,5,ARCADIA_FW_GOLDHEN_REFERENCE);
+    check(0x05070001,5,7,ARCADIA_FW_GOLDHEN_EXTENDED);
+    check(0x06000001,6,0,ARCADIA_FW_GOLDHEN_B19);
+    check(0x14040001,14,4,ARCADIA_FW_GOLDHEN_B19);
+    check(0x04050001,4,5,ARCADIA_FW_LEGACY_REFERENCE);
+    check(0x12000001,12,0,ARCADIA_FW_GOLDHEN_EXTENDED);
+    check(0x13520001,13,52,ARCADIA_FW_GOLDHEN_EXTENDED);
+    check(0x14050001,14,5,ARCADIA_FW_UNLISTED);
+    check(0x03000001,3,0,ARCADIA_FW_UNLISTED);
     check(0x14990001,14,99,ARCADIA_FW_UNLISTED);
     check(0x00ff0001,0,0,ARCADIA_FW_UNKNOWN);
     check(0x010a0001,0,0,ARCADIA_FW_UNKNOWN);

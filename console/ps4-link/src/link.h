@@ -13,6 +13,10 @@ typedef struct {
 } ArcadiaLinkOps;
 ArcadiaLinkResult arcadia_link_request(const ArcadiaLinkOps *ops,int user_confirmed);
 #ifdef ARCADIA_PS4
+#include "../../ps4-plugin/src/compat.h"
+typedef struct { int user_ok, module_ok, symbol_ok; int32_t user_rc, native_rc; } ArcadiaLinkProbe;
+ArcadiaCompatibility arcadia_link_firmware(void);
+ArcadiaLinkProbe arcadia_link_probe(void);
 ArcadiaLinkResult arcadia_link_ps4(int user_confirmed);
 #endif
 #endif

@@ -54,8 +54,8 @@ jobs:
         run: make -C console/ps4
       - uses: actions/upload-artifact@v4
         with:
-          name: ARCADIA-Network-PS4-v0.6.2
+          name: ARCADIA-Network-PS4-v0.6.3
           path: |
-            console/ps4/ARCADIA-Network-PS4-v0.6.2.pkg
-            console/ps4/ARCADIA-Network-PS4-v0.6.2.pkg.sha256
+            console/ps4/ARCADIA-Network-PS4-v0.6.3.pkg
+            console/ps4/ARCADIA-Network-PS4-v0.6.3.pkg.sha256
           if-no-files-found: error

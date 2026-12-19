@@ -1,4 +1,4 @@
-# ARCADIA Network for PS4 — v0.6.2 experimental PRX test host
+# ARCADIA Network for PS4 — v0.6.3 experimental PRX test host
 
 A native C/SDL2 homebrew companion designed for a TV and DualShock 4, using the original ARCADIA artwork. It uses only the independent ARCADIA API, not PlayStation Network. This is not a commercial-game matchmaking plugin, jailbreaking utility or replacement for a game's networking stack.
 
@@ -12,7 +12,7 @@ A native C/SDL2 homebrew companion designed for a TV and DualShock 4, using the 
 Portable C networking and pairing logic is automatically tested against the real HTTP server on Linux. The PS4-specific SDK build, installation, controller mapping, rendering and network transport must be verified separately. **No commercial game is supported by this client.**
 
 ## Build package
-The GitHub Actions workflow **ARCADIA PS4 experimental package** downloads the pinned OpenOrbis v0.5.4 SDK, tests the API and native client, cross-compiles the application, and attempts to package it. On a successful build, download its artifact named ARCADIA-Network-PS4-v0.6.2, extract and use the PKG. A workflow being queued does not mean it has produced a usable PKG.
+The GitHub Actions workflow **ARCADIA PS4 experimental package** downloads the pinned OpenOrbis v0.5.4 SDK, tests the API and native client, cross-compiles the application, and attempts to package it. On a successful build, download its artifact named ARCADIA-Network-PS4-v0.6.3, extract and use the PKG. A workflow being queued does not mean it has produced a usable PKG.
 
 The build uses Linux, clang/lld 18, Python Pillow and DejaVu fonts. The older OpenSSL 1.1 dependency is isolated to the packaging tool in CI only; it is not used for the service or console HTTP. Set OO_PS4_TOOLCHAIN and run make in this folder with the required tools. The SDK sample runtime support files are copied only by the package build and are not checked into our repository.
 
@@ -51,3 +51,6 @@ The renderer separates scene drawing from `draw_ui_layers`. Cards and frames use
 While in the original ARCADIA arena, press Options to open/close the compact right-side panel. Up/Down selects Resume, Glass transparency, or Return to lobby. On the transparency row Left/Right adjusts the five levels (Clear, Light, Glass, Tinted, Darker); X cycles them. Clear uses zero fill in the panel and its cards, retaining only the outlines/text. X on Resume or Circle closes the panel; X on Return to lobby returns to the lobby without leaving the room. Network snapshots continue while the panel is open. The setting lasts for the current application session.
 
 For an explicitly cooperating homebrew host, compile `src/overlay.c` and include `src/overlay.h`. Initialize an `ArcadiaOverlay`, implement the three drawing callbacks of `ArcadiaOverlayPainter`, submit a copied `ArcadiaView` snapshot, then call `arcadia_overlay_draw` after painting the host scene (before presentation). The callbacks blend straight-alpha colors in a 1280x720 logical frame. Forward the listed input only when the host intentionally opens the panel; use returned actions to resume or open the host's lobby. The host owns input, render state and network lifecycle. When hidden, no draw callback fires. No automatic process injection, PSN replacement, global input hook, or PS4 shell adapter is supplied. Run `python -m unittest discover -s tests -p test_overlay.py -v` from the repo root to test this host-independent API.
+
+## Multi-firmware catalog (v0.6.3)
+The bundled network PRX shares the updated 56-target firmware classification catalog, without changing ABI 3. See the [matrix](../../docs/PS4-FIRMWARE-MATRIX.md). No system hook or firmware-specific offsets have been introduced. Shell Link v0.2.0 is a separate diagnostic PKG.
