@@ -7,6 +7,7 @@
 #include "arcadia.h"
 #include "bridge.h"
 #include "arena.h"
+#include "font_metrics.h"
 #define W 1280
 #define H 720
 #define X 0
@@ -41,9 +42,83 @@ static char notice[145]="Set the IP address of your own ARCADIA server.";
 static uint32_t next_poll=0,next_refresh=0;
 static void color(int r,int g,int b,int a){SDL_SetRenderDrawColor(renderer,r,g,b,a);}
 static void box(int x,int y,int w,int h,int r,int g,int b,int a){SDL_Rect d={x,y,w,h};color(r,g,b,a);SDL_RenderFillRect(renderer,&d);}
-static void text(int x,int y,int scale,const char*s,int r,int g,int b){if(!font)return;
+/* True alpha, proportional Manrope glyph atlas. */
+static void type(int x,int y,int size,int bold,const char*s,int r,int g,int b,int limit){
+ if(!font||size<1)return;
  SDL_SetTextureColorMod(font,r,g,b);
- for(;*s;s++){unsigned int v=(unsigned char)*s;int n=(v>=32&&v<=126)?(int)v-32:'?'-32;SDL_Rect src={(n%16)*40,(n/16)*48,40,48},dst={x,y,40*scale/100,48*scale/100};SDL_RenderCopy(renderer,font,&src,&dst);x+=22*scale/100;if(x>W-42)break;}}
+ int end=x+limit;
+ for(;*s;s++){
+  unsigned int v=(unsigned char)*s;int n=(v>=32&&v<=126)?(int)v-32:'?'-32;
+  int advance=(ui_advances[bold?1:0][n]*size+UI_FONT_PX/2)/UI_FONT_PX;
+  if(x+advance>end||x+advance>W-20)break;
+  SDL_Rect src={(n%16)*UI_CELL_W,((n/16)+(bold?6:0))*UI_CELL_H,UI_CELL_W,UI_CELL_H};
+  SDL_Rect dst={x,y,UI_CELL_W*size/UI_FONT_PX,UI_CELL_H*size/UI_FONT_PX};
+  SDL_RenderCopy(renderer,font,&src,&dst);x+=advance;
+ }
+}
+static void txt(int x,int y,int size,const char*s,int r,int g,int b){type(x,y,size,0,s,r,g,b,W-x-20);}
+static void title(int x,int y,int size,const char*s,int limit){type(x,y,size,1,s,240,248,255,limit);}
+static void muted(int x,int y,int size,const char*s){txt(x,y,size,s,164,185,200);}
+static void line(int x1,int y1,int x2,int y2,int r,int g,int b,int a){
+ color(r,g,b,a);SDL_RenderDrawLine(renderer,x1,y1,x2,y2);
+}
+static void round_box(int x,int y,int w,int h,int radius,int r,int g,int b,int a){
+ if(radius<1){box(x,y,w,h,r,g,b,a);return;}
+ if(radius*2>h)radius=h/2;if(radius*2>w)radius=w/2;
+ box(x,y+radius,w,h-2*radius,r,g,b,a);
+ color(r,g,b,a);
+ for(int i=0;i<radius;i++){
+  int dy=radius-i-1,dx=radius;
+  while(dx>0&&dx*dx+dy*dy>radius*radius)dx--;
+  int inset=radius-dx;
+  SDL_RenderDrawLine(renderer,x+inset,y+i,x+w-inset-1,y+i);
+  SDL_RenderDrawLine(renderer,x+inset,y+h-i-1,x+w-inset-1,y+h-i-1);
+ }
+}
+static void glass(int x,int y,int w,int h,int focus){
+ round_box(x,y,w,h,16,focus?135:63,focus?220:91,focus?246:111,focus?245:150);
+ round_box(x+(focus?2:1),y+(focus?2:1),w-(focus?4:2),h-(focus?4:2),15,focus?19:10,focus?46:22,focus?61:35,focus?248:226);
+}
+static void diamond(int x,int y,int size,int r,int g,int b){
+ color(r,g,b,255);
+ for(int i=-size;i<=size;i++){
+  int w=size-(i<0?-i:i);SDL_RenderDrawLine(renderer,x-w,y+i,x+w,y+i);
+ }
+ line(x-size,y,x+size,y,240,252,255,155);
+ line(x,y-size,x,y+size,240,252,255,170);
+ line(x-size,y,x,y-size,240,252,255,255);
+ line(x,y-size,x+size,y,192,246,255,230);
+}
+static void dot(int x,int y,int radius,int r,int g,int b){
+ round_box(x-radius,y-radius,radius*2,radius*2,radius,r,g,b,255);
+}
+static void icon(int x,int y,int kind,int active){
+ int r=active?181:135,g=active?239:178,b=active?255:200;
+ switch(kind){
+ case 0: /* match radar */
+  line(x-7,y,x+7,y,r,g,b,255);line(x,y-7,x,y+7,r,g,b,255);
+  diamond(x,y,12,r,g,b);break;
+ case 1: /* create */
+  line(x-10,y,x+10,y,r,g,b,255);line(x,y-10,x,y+10,r,g,b,255);
+  line(x-11,y-11,x+11,y-11,r,g,b,210);line(x-11,y+11,x+11,y+11,r,g,b,210);
+  line(x-11,y-11,x-11,y+11,r,g,b,210);line(x+11,y-11,x+11,y+11,r,g,b,210);break;
+ case 2: /* refresh */
+  line(x-9,y-8,x+9,y-8,r,g,b,255);line(x+9,y-8,x+9,y+2,r,g,b,255);
+  line(x+9,y+2,x+3,y-2,r,g,b,255);line(x+9,y+2,x+14,y-3,r,g,b,255);
+  line(x+9,y+9,x-9,y+9,r,g,b,255);line(x-9,y+9,x-9,y-1,r,g,b,255);
+  line(x-9,y-1,x-14,y+4,r,g,b,255);line(x-9,y-1,x-4,y+4,r,g,b,255);break;
+ default:
+  line(x-10,y-10,x+2,y-10,r,g,b,255);line(x-10,y-10,x-10,y+10,r,g,b,255);
+  line(x-10,y+10,x+2,y+10,r,g,b,255);line(x-2,y,x+11,y,r,g,b,255);
+  line(x+11,y,x+5,y-6,r,g,b,255);line(x+11,y,x+5,y+6,r,g,b,255);break;
+ }
+}
+static void button_key(int x,int y,const char*key,const char*label){
+ int w=key[1]?64:28;
+ round_box(x,y,w,28,8,42,62,78,240);
+ title(x+6,y-2,15,key,w-9);
+ muted(x+w+9,y-3,16,label);
+}
 static int thread_run(void*arg){
  Job*j=(Job*)arg;int r=-1;j->sent=0;j->peer_count=-1;
  switch(j->op){
@@ -89,6 +164,7 @@ static void complete(void){
    arena_needs_sync=0;
    snprintf(notice,sizeof notice,"Network snapshots live | %d active player%s",peer_count,peer_count==1?"":"s");
   }else{
+   peer_count=0;
    snprintf(notice,sizeof notice,"Session: %.105s",client.error[0]?client.error:"read failed");
    next_tick=SDL_GetTicks()+1000;
    if(!strcmp(client.error,"state_sequence_conflict"))arena_needs_sync=1;
@@ -141,63 +217,166 @@ static void action(int b){
   else if(b==X){if(select_item==0||select_item==1||select_item>=4){if(client.active_room[0]){snprintf(notice,sizeof notice,"Leave your current room with O before joining another.");return;}}
    if(select_item==0)run(MATCH,NULL);else if(select_item==1)run(CREATE,NULL);else if(select_item==2)run(REFRESH,NULL);else if(select_item==3)run(LOGOUT,NULL);else if(select_item-4<client.count)run(JOIN,client.rooms[select_item-4].id);}
  }}
-static SDL_Texture*load(const char*path,int keyed){SDL_Surface*s=SDL_LoadBMP(path);if(!s)return NULL;if(keyed)SDL_SetColorKey(s,SDL_TRUE,SDL_MapRGB(s->format,255,0,255));SDL_Texture*t=SDL_CreateTextureFromSurface(renderer,s);SDL_FreeSurface(s);return t;}
-static void draw_button(int i,int y,const char*label){int selected=i==select_item;
- box(70,y,440,48,selected?98:25,selected?68:29,selected?170:49,230);
- if(selected)box(70,y,5,48,213,190,255,255);
- text(88,y+6,82,label,255,255,255);}
-static void draw(void){color(9,11,20,255);SDL_RenderClear(renderer);
- if(hero){SDL_Rect dst={0,0,W,H};SDL_RenderCopy(renderer,hero,NULL,&dst);}box(0,0,W,H,7,9,18,145);box(0,0,W,82,10,12,22,230);box(0,80,W,2,153,118,244,200);
- text(68,13,115,"ARCADIA  NETWORK",246,242,255);text(1000,25,68,"PRX TEST HOST",193,178,237);
- box(48,103,1184,520,12,15,27,218);
- if(screen==SETUP){text(83,124,125,"CONNECT YOUR PS4",255,255,255);text(85,201,75,"Enter your PC's local IPv4 address (port 8765).",211,204,236);
- for(int i=0;i<12;i++){int x=90+i*54+(i/3)*19;char ch[2]={ipdigits[i],0};if(i&&i%3==0)text(x-24,278,115,".",181,156,241);
-  box(x,262,49,73,i==digit?105:27,i==digit?75:31,i==digit?182:49,245);text(x+9,272,120,ch,255,255,255);}
- text(90,359,77,"Left / Right: select digit   Up / Down: change",206,197,236);text(90,424,85,"X  Connect and link console",225,213,255);
- }else if(screen==PAIR){text(83,127,125,"LINK CONSOLE",255,255,255);
- text(85,207,75,"Sign in on the ARCADIA web portal.",218,214,240);text(85,246,75,"Open your profile, select Link PS4 console.",218,214,240);
- char code[16];snprintf(code,sizeof code,"%c %c %c %c %c %c",client.code[0],client.code[1],client.code[2],client.code[3],client.code[4],client.code[5]);text(85,310,170,code,212,185,255);
- text(85,450,78,"X  Check status   Square  New code   O  Back",225,213,255);
- }else if(screen==ARENA){
- char label[80];text(78,116,100,"ARCADIA  |  LIVE SESSION",249,246,255);
- snprintf(label,sizeof label,"Room %.12s",client.active_room);text(80,159,62,label,188,176,232);
- box(80,200,794,354,16,24,43,245);
- for(int i=0;i<=10;i++){box(84+i*78,200,1,354,81,89,131,110);box(80,202+i*34,794,1,81,89,131,110);}
- for(int i=0;i<peer_count;i++)if(peers[i].id!=client.user_id){
-  int x=arena_canvas_x(peers[i].x),y=arena_canvas_y(peers[i].y);
-  box(x-9,y-9,18,18,74,224,203,255);box(x-13,y-13,26,2,134,255,232,150);
-  snprintf(label,sizeof label,"P%d",peers[i].id);text(x+11,y-20,55,label,132,253,225);
+static SDL_Texture*load(const char*path,int alpha){
+ SDL_Surface*s=SDL_LoadBMP(path);if(!s)return NULL;
+ SDL_Texture*t=SDL_CreateTextureFromSurface(renderer,s);SDL_FreeSurface(s);
+ if(t&&alpha)SDL_SetTextureBlendMode(t,SDL_BLENDMODE_BLEND);
+ return t;
+}
+static void nav_card(int i,int y,const char*label,const char*detail){
+ int active=i==select_item;
+ glass(56,y,450,67,active);
+ round_box(68,y+11,45,45,12,active?26:20,active?65:39,active?84:53,240);
+ icon(90,y+33,i,active);
+ title(128,y+3,23,label,350);
+ muted(129,y+33,15,detail);
+ if(active){line(472,y+27,481,y+33,180,244,255,255);line(481,y+33,472,y+39,180,244,255,255);}
+}
+static void footer(const char*mode){
+ box(0,645,W,75,4,10,18,246);line(46,645,1234,645,74,110,136,150);
+ type(55,653,17,0,notice,197,215,226,1157);
+ type(55,681,14,0,mode,128,151,170,1160);
+}
+static void draw_header(void){
+ box(0,0,W,88,1,7,14,224);
+ diamond(59,43,20,112,201,230);
+ title(94,17,27,"ARCADIA",240);
+ type(97,48,12,1,"NETWORK",149,183,200,140);
+ round_box(938,23,291,42,14,12,27,40,224);
+ dot(958,44,5,api.handle?88:245,api.handle?220:172,api.handle?188:111);
+ type(974,22,17,1,api.handle?"Module ready":"Module unavailable",218,237,247,245);
+ if(worker){dot(1211,44,5,141,227,255);}
+}
+static void draw_home(void){
+ char label[96];
+ snprintf(label,sizeof label,"Welcome, %s",client.name);
+ title(54,106,39,label,900);
+ snprintf(label,sizeof label,"%d friends  /  ARCADIA demo network",client.friends);
+ muted(57,161,19,label);
+ type(58,201,15,1,"QUICK ACTIONS",135,201,223,320);
+ nav_card(0,232,"Find a match","Join an open game session");
+ nav_card(1,309,"Create lobby","Host your own private-network room");
+ nav_card(2,386,"Refresh","Update rooms and presence");
+ nav_card(3,463,"Sign out","Disconnect your ARCADIA account");
+ if(client.active_room[0]){
+  snprintf(label,sizeof label,"Room %.12s",client.active_room);
+  type(58,541,17,1,label,155,228,248,440);
+  button_key(58,580,"TRI","Arena");button_key(246,580,"O","Leave room");
+ }else{
+  button_key(58,570,"X","Select");button_key(189,570,"OPT","Refresh");
+  muted(58,608,14,"D-pad to navigate");
  }
- int mx=arena_canvas_x(local.x),my=arena_canvas_y(local.y);
- box(mx-11,my-11,22,22,203,160,255,255);box(mx-15,my-15,30,2,242,220,255,255);
- text(mx+12,my-24,60,"YOU",245,235,255);
- box(899,200,304,354,24,29,49,235);
- text(917,215,72,"NETWORK",211,189,255);
- snprintf(label,sizeof label,"%d live snapshots",peer_count);text(917,258,63,label,233,229,248);
- text(917,301,60,"Your profile",186,179,226);text(917,334,70,client.name,255,255,255);
- text(917,392,61,"Plugin module",191,181,226);text(917,425,62,api.handle?"LOADED":"UNAVAILABLE",132,244,210);
- text(80,581,62,"D-pad Move   OPTIONS Session panel   O Back to lobby",219,210,247);
- if(overlay){
-  box(0,82,W,546,7,9,19,190);box(267,151,746,380,23,25,45,251);box(267,151,746,4,180,144,245,255);
-  text(298,177,103,"SESSION PANEL",249,246,255);text(300,250,73,client.name,222,204,255);
-  snprintf(label,sizeof label,"Room %.12s  |  %d active",client.active_room,peer_count);
-  text(300,298,70,label,220,215,243);
-  snprintf(label,sizeof label,"Friends: %d",client.friends);text(300,350,70,label,220,215,243);
-  text(300,437,62,"OPTIONS Close panel   O Back to lobby",194,183,232);
- }
- }else{char greet[100],count[80];snprintf(greet,sizeof greet,"WELCOME, %s",client.name);text(76,118,107,greet,255,255,255);
- snprintf(count,sizeof count,"Friends: %d   |   Arcadia Demo",client.friends);text(78,173,77,count,196,184,236);
- draw_button(0,232,"Find a match");draw_button(1,286,"Create PS4 lobby");draw_button(2,340,"Refresh rooms");draw_button(3,394,"Sign out");
- if(client.active_room[0]){snprintf(count,sizeof count,"Current room: %s",client.active_room);text(78,478,70,count,208,188,255);text(78,515,70,"Triangle  Arena   O  Leave",230,217,255);}
- text(570,177,90,"LIVE ROOMS",235,225,255);
+ title(550,195,27,"Live rooms",370);
+ snprintf(label,sizeof label,"%d available",client.count);
+ type(813,202,17,1,label,172,218,237,164);
+ line(550,241,980,241,91,139,161,185);
  int start=select_item>=4&&select_item-4>=5?select_item-8:0;
- if(!client.count)text(575,245,74,"No live rooms yet.",187,179,214);
- for(int i=start;i<client.count&&i<start+5;i++){int y=229+(i-start)*67;ArcadiaRoomView*r=&client.rooms[i];char summary[40],name[30];snprintf(name,sizeof name,"%.29s",r->name);box(565,y,610,60,i+4==select_item?73:24,i+4==select_item?51:27,i+4==select_item?132:43,232);
- text(580,y+4,78,name,255,255,255);snprintf(summary,sizeof summary,"%d / %d players",r->players,r->capacity);text(581,y+31,54,summary,205,188,246);}
- text(76,575,65,"D-pad  Navigate    X  Select    OPTIONS  Refresh",184,178,216);
+ if(!client.count){
+  title(557,282,25,"No live rooms yet",580);
+  muted(557,324,18,"Create a lobby to get started.");
  }
- box(0,634,W,86,10,12,23,235);text(66,644,65,notice,226,211,255);text(66,679,62,"Trusted LAN development only  |  Commercial game support not implemented",177,172,202);
- if(worker)box(1230,28,15,15,194,167,255,255);
+ for(int i=start;i<client.count&&i<start+5;i++){
+  int y=261+(i-start)*67;ArcadiaRoomView*r=&client.rooms[i];
+  int active=i+4==select_item;
+  round_box(550,y,448,57,11,active?104:38,active?212:65,active?238:84,active?240:200);
+  round_box(552,y+2,444,53,10,active?21:9,active?58:24,active?76:37,active?245:224);
+  diamond(580,y+29,10,active?161:92,active?236:169,active?255:199);
+  type(605,y+2,21,1,r->name,242,250,255,288);
+  snprintf(label,sizeof label,"%d / %d players",r->players,r->capacity);
+  muted(605,y+29,14,label);
+  int count=r->capacity>0?r->players*96/r->capacity:0;if(count>96)count=96;if(count<0)count=0;
+  round_box(874,y+25,96,6,3,51,73,89,255);
+  if(count)round_box(874,y+25,count,6,3,122,219,238,255);
+  
+ }
+ footer("PS4 development preview  /  Trusted local network");
+}
+static void draw_setup(void){
+ title(55,113,46,"Connect your console",720);
+ muted(58,177,20,"Enter the local IP address of your ARCADIA server.");
+ glass(54,235,702,297,0);
+ type(76,254,16,1,"SERVER ADDRESS",154,205,225,400);
+ for(int i=0;i<12;i++){
+  int x=76+i*45+(i/3)*15;char ch[2]={ipdigits[i],0};
+  if(i&&i%3==0)title(x-12,302,24,".",13);
+  glass(x,296,41,59,i==digit);
+  type(x+10,301,30,1,ch,242,251,255,32);
+ }
+ muted(77,370,16,"Port 8765  /  Private IPv4 only");
+ round_box(76,422,253,62,15,183,231,245,255);
+ type(95,434,25,1,"Connect and link",7,25,37,230);
+ button_key(58,570,"X","Connect");button_key(203,570,"O","Exit");
+ muted(58,610,15,"Left / Right: select digit     Up / Down: change");
+ footer("PS4 development preview  /  Trusted local network");
+}
+static void draw_pair(void){
+ title(55,113,48,"Link your account",710);
+ muted(58,177,19,"Open ARCADIA on your phone or computer.");
+ glass(54,234,705,300,0);
+ type(76,252,16,1,"PAIRING CODE",154,205,225,400);
+ for(int i=0;i<6;i++){
+  int x=76+i*83;char ch[2]={client.code[i]?client.code[i]:'-',0};
+  glass(x,297,71,74,0);
+  type(x+19,301,43,1,ch,220,249,255,54);
+ }
+ type(76,391,18,0,"Open your profile and select Link PS4 console.",206,223,235,655);
+ muted(76,435,16,"Approve this code to connect your console.");
+ button_key(58,574,"X","Check");button_key(190,574,"SQ","New code");button_key(399,574,"O","Back");
+ footer("PS4 development preview  /  Never enter your PSN password");
+}
+static void draw_arena(void){
+ char label[96];
+ title(55,103,40,"Live session",780);
+ snprintf(label,sizeof label,"Room %.12s   /   Original ARCADIA demo",client.active_room);
+ muted(58,157,17,label);
+ glass(54,195,826,380,0);
+ round_box(66,206,802,358,13,6,17,28,247);
+ for(int i=0;i<=10;i++){
+  line(84+i*78,209,84+i*78,557,71,109,131,64);
+  line(69,210+i*34,866,210+i*34,71,109,131,64);
+ }
+ for(int i=0;i<peer_count;i++)if(peers[i].id!=client.user_id){
+  int x=arena_canvas_x(peers[i].x),y=arena_canvas_y(peers[i].y)+8;
+  diamond(x,y,10,83,220,193);snprintf(label,sizeof label,"P%d",peers[i].id);
+  type(x+14,y-16,15,1,label,136,246,217,65);
+ }
+ int mx=arena_canvas_x(local.x),my=arena_canvas_y(local.y)+8;
+ diamond(mx,my,13,126,200,249);
+ type(mx+17,my-19,16,1,"YOU",225,250,255,80);
+ glass(900,195,327,380,0);
+ type(922,210,15,1,"ACTIVE SESSION",141,204,224,280);
+ snprintf(label,sizeof label,"%d",peer_count);
+ title(920,237,62,label,280);muted(923,313,17,"Live player snapshots");
+ line(922,354,1206,354,67,108,131,160);
+ muted(923,369,16,"PROFILE");
+ type(923,394,24,1,client.name,235,248,255,280);
+ muted(923,447,16,"NETWORK MODULE");
+ dot(930,488,5,api.handle?88:245,api.handle?220:172,api.handle?188:111);
+ type(943,473,18,1,api.handle?"Ready":"Unavailable",186,238,242,245);
+ button_key(58,598,"OPT","Session panel");button_key(338,598,"O","Lobby");muted(553,600,16,"D-pad to move");
+ if(overlay){
+  box(0,88,W,557,2,7,14,207);
+  glass(316,145,648,417,1);
+  type(346,163,15,1,"ARCADIA NETWORK",151,216,234,570);
+  title(344,190,40,"Session panel",570);
+  line(345,252,932,252,65,115,138,190);
+  diamond(368,292,16,102,199,228);
+  type(399,273,24,1,client.name,239,250,255,511);
+  snprintf(label,sizeof label,"Room %.12s",client.active_room);
+  muted(400,311,17,label);
+  glass(345,359,274,91,0);glass(635,359,298,91,0);
+  snprintf(label,sizeof label,"%d",peer_count);title(363,366,35,label,225);muted(363,413,16,"Active snapshots");
+  snprintf(label,sizeof label,"%d",client.friends);title(655,366,35,label,225);muted(655,413,16,"Friends");
+  button_key(346,498,"OPT","Close panel");button_key(636,498,"O","Lobby");
+ }
+ footer("PS4 development preview  /  Original demo, not commercial game support");
+}
+static void draw(void){
+ color(3,8,14,255);SDL_RenderClear(renderer);
+ if(hero){SDL_Rect dst={0,0,W,H};SDL_RenderCopy(renderer,hero,NULL,&dst);}
+ box(0,0,W,H,1,6,13,screen==HOME?102:screen==ARENA?160:20);
+ draw_header();
+ switch(screen){case SETUP:draw_setup();break;case PAIR:draw_pair();break;case ARENA:draw_arena();break;default:draw_home();}
 }
 int main(int argc,char**argv){(void)argc;(void)argv;
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK)!=0)return 1;

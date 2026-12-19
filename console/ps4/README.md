@@ -1,4 +1,4 @@
-# ARCADIA Network for PS4 — v0.5.0 experimental PRX test host
+# ARCADIA Network for PS4 — v0.6.0 experimental PRX test host
 
 A native C/SDL2 homebrew companion designed for a TV and DualShock 4, using the original ARCADIA artwork. It uses only the independent ARCADIA API, not PlayStation Network. This is not a commercial-game matchmaking plugin, jailbreaking utility or replacement for a game's networking stack.
 
@@ -12,7 +12,7 @@ A native C/SDL2 homebrew companion designed for a TV and DualShock 4, using the 
 Portable C networking and pairing logic is automatically tested against the real HTTP server on Linux. The PS4-specific SDK build, installation, controller mapping, rendering and network transport must be verified separately. **No commercial game is supported by this client.**
 
 ## Build package
-The GitHub Actions workflow **ARCADIA PS4 experimental package** downloads the pinned OpenOrbis v0.5.4 SDK, tests the API and native client, cross-compiles the application, and attempts to package it. On a successful build, download its artifact named ARCADIA-Network-PS4-v0.5.0, extract and use the PKG. A workflow being queued does not mean it has produced a usable PKG.
+The GitHub Actions workflow **ARCADIA PS4 experimental package** downloads the pinned OpenOrbis v0.5.4 SDK, tests the API and native client, cross-compiles the application, and attempts to package it. On a successful build, download its artifact named ARCADIA-Network-PS4-v0.6.0, extract and use the PKG. A workflow being queued does not mean it has produced a usable PKG.
 
 The build uses Linux, clang/lld 18, Python Pillow and DejaVu fonts. The older OpenSSL 1.1 dependency is isolated to the packaging tool in CI only; it is not used for the service or console HTTP. Set OO_PS4_TOOLCHAIN and run make in this folder with the required tools. The SDK sample runtime support files are copied only by the package build and are not checked into our repository.
 
@@ -38,3 +38,7 @@ The PKG embeds the independent `arcadia_network.prx` built from this repository 
 After pairing, create or find a demo room; the original arena opens. Use the D-pad to move your marker, Options to toggle the session information panel, Circle to return to the lobby, and Triangle to reopen the current arena. Circle in the lobby leaves the current room (the owner closes it). A second device on the same trusted LAN and server must use another ARCADIA account and join the same room. This tests real low-rate movement snapshots over the independent API. These are not native PSN friends, official trophies, commercial matchmaking, or a system overlay.
 
 A repeatable Linux integration test dynamically loads the real portable network library, checks its ABI and rejects a deliberately incompatible library, pairs two accounts, creates and joins a room, exchanges movement, checks the lobby view and unloads. The PS4 PRX/PKG still require physical-device testing. For a local cross-build set `GOLDHEN_CRT` to the pinned SDK CRT source and `GOLDHEN_LICENSE` to its MIT license, in addition to `OO_PS4_TOOLCHAIN`.
+
+
+## Diamond 2026
+All native screens now use original dark diamond artwork, true-alpha antialiased proportional Manrope typography, rounded cards and an icy cyan selection highlight. Artwork and OFL font files are bundled in resources; the build generates a BMP atlas and glyph metrics on demand. Connection, pairing, lobby and session panel are redrawn without changing the existing PRX ABI. Native renderer layouts have been reviewed on Linux with illustrative room and player data; the package still requires physical PS4 verification.

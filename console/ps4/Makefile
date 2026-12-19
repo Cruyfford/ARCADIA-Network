@@ -7,9 +7,9 @@ PKGTOOL := $(BIN)/PkgTool.Core
 TITLE := ARCADIA Network
 TITLE_ID := ARCA00001
 CONTENT_ID := IV0000-ARCA00001_00-ARCADIANETWORK00
-VER := 00.50
-OUT := ARCADIA-Network-PS4-v0.5.0.pkg
-CFLAGS := --target=x86_64-pc-freebsd12-elf --sysroot=$(SDK) -isystem $(SDK)/include -DARCADIA_PS4 -fPIC -funwind-tables -std=c11 -O2 -Wall
+VER := 00.60
+OUT := ARCADIA-Network-PS4-v0.6.0.pkg
+CFLAGS := --target=x86_64-pc-freebsd12-elf --sysroot=$(SDK) -isystem $(SDK)/include -DARCADIA_PS4 -Ibuild -fPIC -funwind-tables -std=c11 -O2 -Wall
 LDLIBS := -lSDL2 -lSceNet -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lc++ -lc -lkernel
 OBJECTS := build/main.o build/arcadia.o build/bridge.o build/arena.o
 .PHONY: all clean prepare
