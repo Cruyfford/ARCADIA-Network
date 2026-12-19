@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PLATFORMS = {"pc", "web", "ps3", "ps4", "ps5", "xbox360"}
 VERIFIED_GAMES = {"arcadia-demo"}
 SCHEMA = """
@@ -254,8 +254,39 @@ class Service:
                     return {"ok":True}
             raise Error(404,"not_found")
 
+WEB_ROOT = Path(__file__).resolve().parent / "web"
+WEB_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    **{"/assets/"+name+".webp": ("assets/"+name+".webp", "image/webp")
+       for name in ("hero", "frontier", "relay", "expanse")},
+}
+
 class Handler(BaseHTTPRequestHandler):
+    def serve_web(self):
+        entry = WEB_FILES.get(self.path.split("?")[0])
+        if entry is None:
+            return False
+        try:
+            raw = (WEB_ROOT / entry[0]).read_bytes()
+        except FileNotFoundError:
+            self.send_error(404)
+            return True
+        self.send_response(200)
+        self.send_header("Content-Type", entry[1])
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(raw)
+        return True
+
     def handle_api(self):
+        if self.command == "GET" and self.serve_web():
+            return
         try:
             length=int(self.headers.get("Content-Length","0"))
             require(0<=length<=750000,"body_too_large",413)

@@ -2,8 +2,9 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.1.0 — development preview
+## Version 0.2.0 — development preview
 
+- Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
 - Account registration/login, expiring bearer sessions, scrypt password hashes, logout.
 - Presence heartbeat, friend requests and acceptance.
@@ -21,7 +22,7 @@ Install Python 3.12+ and open a terminal in this folder:
 python server.py
 ```
 
-The server listens at http://127.0.0.1:8765 by default; it creates a local SQLite database. For a demonstration in another terminal:
+Open **http://127.0.0.1:8765/** in a modern desktop or mobile browser to view the local ARCADIA portal. The server listens on loopback by default and creates a local SQLite database. For a demonstration in another terminal:
 
 ```sh
 python demo.py
@@ -41,10 +42,13 @@ python server.py --create-admin CRUYFFORD
 
 ## Arabic — طريقة التشغيل
 
-شغّل server.py باستخدام Python 3.12 أو أحدث. ثم شغّل demo.py في نافذة أخرى لتجربة عميلين على شبكة ARCADIA. هذه نسخة تطوير محلية، وليست بديلاً جاهزاً لخدمة PSN، ولا تشغّل ألعاب PlayStation التجارية حالياً.
+شغّل server.py باستخدام Python 3.12 أو أحدث. افتح http://127.0.0.1:8765/ في المتصفح للوصول إلى الواجهة. ثم شغّل demo.py في نافذة أخرى لتجربة عميلين على شبكة ARCADIA. هذه نسخة تطوير محلية، وليست بديلاً جاهزاً لخدمة PSN، ولا تشغّل ألعاب PlayStation التجارية حالياً.
 
 ## API and next steps
 
 See [API reference](docs/API.md) and [roadmap](docs/ROADMAP.md). The protocol is independent from commercial console protocols. Future support for a game needs a separately tested lawful adapter, with owned games and permission where necessary.
 
 **Do not expose this prototype directly to the internet.** Before production, add HTTPS, rate limits and abuse protection, database backups, audit logging, privacy/account deletion tools, monitoring, moderation, stale-room cleanup, and load tests. Text chat is not end-to-end encrypted. Demo accounts and rooms persist until removed; a room closes when its owner leaves. The in-game transport is not implemented.
+
+## Visual direction
+The new interface uses generated original sci-fi artwork in web/assets, not game artwork or proprietary UI. Demo room names, counts, friends and state are retrieved from the service. A PS4-native application will need a separate television/gamepad UI and a tested homebrew toolchain; this web portal does not constitute a PKG.

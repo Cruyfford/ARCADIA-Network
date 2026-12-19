@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARCADIA Network</title>
+<link rel="stylesheet" href="/styles.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+<button class="brand" id="brand" aria-label="ARCADIA home"><span class="orbit" aria-hidden="true"></span><span>ARCADIA</span></button>
+<nav class="nav" aria-label="Main navigation">
+<button data-page="discover" class="selected" aria-current="page">Discover</button>
+<button data-page="rooms">Multiplayer</button>
+<button data-page="friends">Friends</button>
+<button data-page="library">My library</button>
+</nav>
+<div class="header-right"><span class="server-status"><i id="signal"></i><span id="server-label">Connecting…</span></span><button class="profile" id="profile">Sign in</button></div>
+</header>
+<main id="main" class="main">
+<section id="discover" class="discover">
+<div class="primary">
+<section class="hero">
+<div class="hero-content"><h1>PLAY<br>TOGETHER.</h1><p>A new home for online multiplayer.</p>
+<div class="actions"><button class="btn primary-btn" id="quick-match">Find a match <span aria-hidden="true">→</span></button><button class="btn outline-btn" id="create-room">Create room <span aria-hidden="true">+</span></button></div></div>
+</section>
+<section class="live">
+<div class="section-head"><h2>Live rooms</h2><button class="link-btn" id="all-rooms">View all <span aria-hidden="true">→</span></button></div>
+<div class="room-grid" id="live-rooms"></div>
+</section>
+</div>
+<aside class="friends-rail"><div class="rail-heading"><span class="people-icon" aria-hidden="true">♧</span> Friends</div><div class="rail-body" id="friends-preview"></div></aside>
+</section>
+<section id="rooms" class="inner-page" hidden>
+<div class="page-heading"><div><h1>Multiplayer</h1><p>Explore live rooms and join the ARCADIA demo network.</p></div><button class="btn primary-btn" id="rooms-create">Create room +</button></div>
+<div class="section-head"><h2>Game rooms</h2><button class="link-btn" id="rooms-refresh">Refresh</button></div>
+<div class="room-grid all-grid" id="all-room-list"></div>
+</section>
+<section id="friends" class="inner-page" hidden>
+<div class="page-heading"><div><h1>Friends</h1><p>Connect with your fellow players.</p></div><button class="btn primary-btn" id="friends-add">Add friend +</button></div><div id="friends-list" class="panel list-panel"></div>
+</section>
+<section id="library" class="inner-page" hidden>
+<div class="page-heading"><div><h1>My library</h1><p>Manage your ARCADIA Demo cloud-save slots.</p></div></div>
+<div class="panel library-panel">
+<h2>Cloud saves</h2><p>Save and restore your own demo data. Maximum file size: 512 KiB.</p>
+<form id="save-form"><label>Slot name<input name="slot" pattern="[A-Za-z0-9_-]{1,32}" value="main" required></label><label>Choose file<input type="file" name="file" required></label><div class="actions"><button class="btn primary-btn" type="submit">Upload save</button><button class="btn outline-btn" id="download-save" type="button">Download save</button></div></form>
+</div></section>
+<section id="admin" class="inner-page" hidden><div class="page-heading"><div><h1>Network administration</h1><p>Account moderation and network activity.</p></div><button id="admin-refresh" class="btn outline-btn">Refresh</button></div><div class="panel list-panel" id="admin-users"></div></section>
+</main>
+<footer>Development preview <span>•</span> Console support not verified</footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="modal"><div class="modal-top"><h2 id="modal-title"></h2><button id="close-modal" aria-label="Close">×</button></div><div id="modal-body"></div></dialog>
+</body>
+</html>

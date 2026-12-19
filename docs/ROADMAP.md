@@ -3,9 +3,9 @@
 ## 0.1 — local service
 Implemented: accounts, sessions, presence, friends, lobbies, chat, matching, demo saves and administrative moderation. Test coverage includes multi-user flows. Transport is JSON over HTTP only.
 
-## 0.2 — production readiness and original client
+## 0.2 — original web companion (development) and production readiness
 - HTTPS reverse proxy, rate limits, login throttling, abuse reports, audit logs, account deletion, backup, monitoring.
-- Original web dashboard and companion client.
+- Implemented: original responsive web portal, account/forms, room/chat, friend requests, demo saves, administrator actions. Native console and mobile applications remain planned.
 - Real-time events with reconnect; lobby expiration and session lifecycle.
 - Application-level gameplay demo via authenticated relay; performance and loss tests.
 
