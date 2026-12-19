@@ -47,3 +47,11 @@ Research references:
 The current package is NOT a transparent overlay of the Sony home menu,
 a PSN replacement, or an automatic shell redirection. The independent
 ARCADIA design and network service remain the target.
+
+The PS4 launch adapter resolves `sceLncUtilLaunchApp` dynamically from
+`libSceLncUtil.sprx` on explicit activation. This avoids an older SDK header
+whose system-launch prototype returns void. Unavailable module/symbol
+resolution is reported as a launch error. The system user (0xFF) is rejected.
+See https://github.com/ItsJokerZz/OOSDK_LibLncUtil for independent evidence of
+the typed LncUtil launch interface. This remains an experiment with an
+unverified on-console ABI; no direct memory offsets are used.

@@ -10,7 +10,7 @@ CONTENT_ID := IV0000-ARCA00002_00-ARCADIASHELLLINK
 VER := 00.10
 OUT := ARCADIA-Shell-Link-PS4-v0.1.0.pkg
 CFLAGS := --target=x86_64-pc-freebsd12-elf --sysroot=$(SDK) -isystem $(SDK)/include -DARCADIA_PS4 -Ibuild -fPIC -funwind-tables -std=c11 -O2 -Wall
-LDLIBS := -lSDL2 -lSceNet -lSceSystemService -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lc++ -lc -lkernel
+LDLIBS := -lSDL2 -lSceNet -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lc++ -lc -lkernel
 OBJECTS := build/main.o build/link.o build/link_ps4.o
 .PHONY: all clean prepare
 all: $(OUT)
