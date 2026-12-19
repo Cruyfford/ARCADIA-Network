@@ -1,0 +1,72 @@
+name: ARCADIA Scene-Collective shell menu (developer experiment)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'console/ps4-shell-menu/**'
+      - 'console/ps4-link/src/**'
+      - 'tests/test_shell_menu.py'
+      - '.github/workflows/build-ps4-shell-menu.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test menu transformation and launch controller
+        run: python3 -m unittest discover -s tests -v
+      - name: Checkout exact upstream extension source
+        uses: actions/checkout@v4
+        with:
+          repository: Scene-Collective/ps4-hen-plugins
+          ref: 49534177d69d17609bcc09cd185c88df42fed8b5
+          path: upstream-hen-plugins
+          persist-credentials: false
+      - name: Add branded menu item to upstream developer checkout
+        run: |
+          python3 console/ps4-shell-menu/tools/apply_menu.py upstream-hen-plugins
+          mkdir -p shell-menu-artifacts
+          git -C upstream-hen-plugins diff -- plugin_mono/Makefile plugin_mono/data/hen_settings.xml plugin_mono/source/shellui_patch/settings_menu.c > shell-menu-artifacts/ARCADIA-menu.patch
+          cp upstream-hen-plugins/LICENSE shell-menu-artifacts/UPSTREAM-LICENSE.txt
+          cp console/ps4-shell-menu/README.md shell-menu-artifacts/
+          cp console/ps4-shell-menu/tools/apply_menu.py shell-menu-artifacts/
+          cp console/ps4-link/src/link.h console/ps4-link/src/link.c console/ps4-link/src/link_ps4.c console/ps4-plugin/src/compat.h shell-menu-artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARCADIA-Shell-Menu-Source-v0.1.0
+          path: shell-menu-artifacts/
+          if-no-files-found: error
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 xxd
+      - name: Fetch pinned OpenOrbis SDK
+        run: |
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o "$RUNNER_TEMP/oo.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/oo.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/oo"
+          tar xzf "$RUNNER_TEMP/oo.tar.gz" -C "$RUNNER_TEMP/oo"
+          SDK="$(find "$RUNNER_TEMP/oo" -name link.x -type f -print -quit)"
+          test -n "$SDK"
+          echo "OO_PS4_TOOLCHAIN=$(dirname "$SDK")" >> "$GITHUB_ENV"
+      - name: Compile extended menu module only
+        run: |
+          cd upstream-hen-plugins
+          bash int3.sh 4096 > common/cave.inc.c
+          make -C plugin_mono CC=clang-18 CCX=clang++-18 LD=ld.lld-18 all
+          test -s bin/plugins/prx/plugin_mono.prx
+          mkdir -p ../shell-menu-developer
+          cp bin/plugins/prx/plugin_mono.prx ../shell-menu-developer/plugin_mono.arcadia.DEV.prx
+          cp LICENSE ../shell-menu-developer/UPSTREAM-LICENSE.txt
+          cp ../console/ps4-shell-menu/README.md ../shell-menu-developer/
+          cp plugin_mono/data/hen_settings.xml ../shell-menu-developer/hen_settings.arcadia.DEV.xml
+          (cd ../shell-menu-developer && sha256sum plugin_mono.arcadia.DEV.prx hen_settings.arcadia.DEV.xml > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARCADIA-Shell-Menu-Developer-v0.1.0
+          path: shell-menu-developer/
+          if-no-files-found: error

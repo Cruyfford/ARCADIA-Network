@@ -95,3 +95,12 @@ libkernel module and lets the user probe the foreground-user, launch module
 and export without launching. Unknown versions are not blocked from the
 explicit homebrew launch test but are not claimed compatible. System-shell
 integration remains disabled across all targets. See [compatibility matrix](docs/PS4-FIRMWARE-MATRIX.md).
+
+## Branded HEN settings menu adapter (developer experiment)
+See [ARCADIA Shell Menu](console/ps4-shell-menu/README.md). A source-only
+transform adds one explicitly branded launcher item to a pinned
+Scene-Collective HEN menu source checkout; the same native Shell Link
+launch controller handles the click. Other settings and PSN are not
+redirected. The developer build is separate from the normal PKG and is
+not hardware-qualified. GoldHEN and the different firmware loaders
+require separate integration verification.
