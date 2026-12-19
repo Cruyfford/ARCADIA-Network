@@ -1,0 +1,299 @@
+"""ARCADIA Network v0.1: independent, development-only multiplayer service."""
+import argparse
+import base64
+import contextlib
+import getpass
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+VERSION = "0.1.0"
+PLATFORMS = {"pc", "web", "ps3", "ps4", "ps5", "xbox360"}
+VERIFIED_GAMES = {"arcadia-demo"}
+SCHEMA = """
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS users(
+ id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, password TEXT NOT NULL,
+ role TEXT NOT NULL DEFAULT 'user', banned INTEGER NOT NULL DEFAULT 0, last_seen INTEGER DEFAULT 0,
+ platform TEXT DEFAULT 'web');
+CREATE TABLE IF NOT EXISTS sessions(
+ token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS friends(
+ requester INTEGER REFERENCES users(id), recipient INTEGER REFERENCES users(id),
+ accepted INTEGER DEFAULT 0, PRIMARY KEY(requester, recipient));
+CREATE TABLE IF NOT EXISTS rooms(
+ id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL,
+ name TEXT NOT NULL, capacity INTEGER NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS members(
+ room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id),
+ PRIMARY KEY(room,user_id));
+CREATE TABLE IF NOT EXISTS messages(
+ id INTEGER PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+ author INTEGER REFERENCES users(id), body TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS saves(
+ user_id INTEGER REFERENCES users(id), game TEXT, slot TEXT, data BLOB, revision INTEGER,
+ PRIMARY KEY(user_id,game,slot));
+"""
+class Error(Exception):
+    def __init__(self, status, message):
+        self.status, self.message = status, message
+
+def require(ok, message, status=400):
+    if not ok:
+        raise Error(status, message)
+
+def now(): return int(time.time())
+
+def password_hash(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    raw = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    return salt.hex() + ":" + raw.hex()
+
+def password_ok(password, encoded):
+    return hmac.compare_digest(password_hash(password, bytes.fromhex(encoded.split(":")[0])), encoded)
+
+def digest(token): return hashlib.sha256(token.encode()).hexdigest()
+
+def string(body, key, maxlen=100, minlen=1):
+    value = body.get(key)
+    require(isinstance(value, str) and minlen <= len(value) <= maxlen, "invalid_" + key)
+    return value
+
+def integer(body, key, low, high):
+    value = body.get(key)
+    require(type(value) is int and low <= value <= high, "invalid_" + key)
+    return value
+
+class Service:
+    def __init__(self, path):
+        self.path = str(path)
+        with self.db() as db:
+            db.executescript(SCHEMA)
+            db.execute("PRAGMA journal_mode=WAL")
+
+    @contextlib.contextmanager
+    def db(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        try:
+            yield db
+            db.commit()
+        except:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def create_user(self, db, body, role="user"):
+        name = string(body, "name", 24, 3)
+        require(re.fullmatch(r"[A-Za-z0-9_-]+", name), "invalid_name")
+        pw = string(body, "password", 128, 12)
+        try:
+            uid = db.execute("INSERT INTO users(name,password,role) VALUES(?,?,?)",
+                             (name,password_hash(pw),role)).lastrowid
+        except sqlite3.IntegrityError:
+            raise Error(409, "name_taken")
+        return {"id":uid,"name":name,"role":role}
+
+    def user(self, db, token):
+        require(isinstance(token,str) and 20 <= len(token) <= 200, "auth_required",401)
+        u = db.execute("""SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id
+            WHERE s.token=? AND s.expires>? AND u.banned=0""",(digest(token),now())).fetchone()
+        require(u is not None, "auth_required",401)
+        return u
+
+    def member(self, db, uid, room):
+        require(db.execute("SELECT 1 FROM members WHERE room=? AND user_id=?",(room,uid)).fetchone(),
+                "room_membership_required",403)
+
+    def summary(self, db, room):
+        r = db.execute("""SELECT r.*, COUNT(m.user_id) AS players FROM rooms r
+                LEFT JOIN members m ON m.room=r.id WHERE r.id=? GROUP BY r.id""",(room,)).fetchone()
+        require(r is not None,"room_not_found",404)
+        return dict(r)
+
+    def dispatch(self, method, path, body, token=None):
+        with self.db() as db:
+            if (method,path)==("GET","/v1/health"):
+                return {"status":"ok","version":VERSION}
+            if (method,path)==("GET","/v1/games"):
+                return {"games":[{"id":"arcadia-demo","name":"ARCADIA Demo Protocol","status":"development"}],
+                        "console_support":"not_verified"}
+            if (method,path)==("POST","/v1/auth/register"):
+                return self.create_user(db,body)
+            if (method,path)==("POST","/v1/auth/login"):
+                name=string(body,"name",24,3); pw=string(body,"password",128,1)
+                u=db.execute("SELECT * FROM users WHERE name=?",(name,)).fetchone()
+                stored=u["password"] if u else password_hash("invalid-account-placeholder")
+                valid=password_ok(pw,stored)
+                require(u and not u["banned"] and valid,"invalid_credentials",401)
+                raw=secrets.token_urlsafe(32)
+                db.execute("DELETE FROM sessions WHERE expires<=?",(now(),))
+                db.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(raw),u["id"],now()+86400))
+                db.execute("UPDATE users SET last_seen=? WHERE id=?",(now(),u["id"]))
+                return {"token":raw,"expires_in":86400,"id":u["id"],"name":u["name"],"role":u["role"]}
+            u=self.user(db,token)
+            uid=u["id"]
+            if (method,path)==("POST","/v1/auth/logout"):
+                db.execute("DELETE FROM sessions WHERE token=?",(digest(token),))
+                return {"ok":True}
+            if (method,path)==("GET","/v1/me"):
+                return {key:u[key] for key in ("id","name","role","platform","last_seen")}
+            if (method,path)==("POST","/v1/presence"):
+                platform=string(body,"platform",12)
+                require(platform in PLATFORMS,"invalid_platform")
+                db.execute("UPDATE users SET last_seen=?,platform=? WHERE id=?",(now(),platform,uid))
+                return {"ok":True,"platform":platform,"compatibility":"not_verified" if platform not in {"pc","web"} else "development"}
+            if (method,path)==("GET","/v1/friends"):
+                data=db.execute("""SELECT u.id,u.name,f.accepted, (f.requester=?) AS outgoing,
+                    (u.last_seen>?) AS online FROM friends f JOIN users u
+                    ON u.id=CASE WHEN f.requester=? THEN f.recipient ELSE f.requester END
+                    WHERE f.requester=? OR f.recipient=?""",(uid,now()-90,uid,uid,uid)).fetchall()
+                return {"friends":[dict(r) for r in data]}
+            if (method,path)==("POST","/v1/friends/request"):
+                name=string(body,"name",24)
+                other=db.execute("SELECT id FROM users WHERE name=? AND banned=0",(name,)).fetchone()
+                require(other and other["id"]!=uid,"unknown_player",404)
+                oid=other["id"]
+                db.execute("BEGIN IMMEDIATE")
+                existing=db.execute("SELECT 1 FROM friends WHERE (requester=? AND recipient=?) OR (requester=? AND recipient=?)",(uid,oid,oid,uid)).fetchone()
+                require(not existing,"request_exists",409)
+                db.execute("INSERT INTO friends VALUES(?,?,0)",(uid,oid))
+                return {"ok":True}
+            if (method,path)==("POST","/v1/friends/accept"):
+                oid=integer(body,"id",1,2**31-1)
+                require(db.execute("UPDATE friends SET accepted=1 WHERE requester=? AND recipient=? AND accepted=0",(oid,uid)).rowcount==1,"request_not_found",404)
+                return {"ok":True}
+            if (method,path)==("GET","/v1/rooms"):
+                ids=db.execute("SELECT id FROM rooms ORDER BY created DESC LIMIT 100").fetchall()
+                return {"rooms":[self.summary(db,r["id"]) for r in ids]}
+            if method=="POST" and path in {"/v1/rooms","/v1/matchmaking"}:
+                game=string(body,"game",40)
+                require(game in VERIFIED_GAMES,"game_not_supported",422)
+                db.execute("BEGIN IMMEDIATE")
+                if path.endswith("matchmaking"):
+                    for rec in db.execute("SELECT id FROM rooms WHERE game=? ORDER BY created",(game,)).fetchall():
+                        room=self.summary(db,rec["id"])
+                        if room["players"] < room["capacity"]:
+                            db.execute("INSERT OR IGNORE INTO members VALUES(?,?)",(room["id"],uid))
+                            return self.summary(db,room["id"])
+                    name="Open matchmaking"; capacity=8
+                else:
+                    name=string(body,"name",64); capacity=integer(body,"capacity",2,32)
+                rid=secrets.token_hex(6)
+                db.execute("INSERT INTO rooms VALUES(?,?,?,?,?,?)",(rid,uid,game,name,capacity,now()))
+                db.execute("INSERT INTO members VALUES(?,?)",(rid,uid))
+                return self.summary(db,rid)
+            m=re.fullmatch(r"/v1/rooms/([0-9a-f]{12})/(join|leave|messages)",path)
+            if m:
+                rid,action=m.groups()
+                if (method,action)==("POST","join"):
+                    db.execute("BEGIN IMMEDIATE")
+                    room=self.summary(db,rid)
+                    if not db.execute("SELECT 1 FROM members WHERE room=? AND user_id=?",(rid,uid)).fetchone():
+                        require(room["players"]<room["capacity"],"room_full",409)
+                        db.execute("INSERT INTO members VALUES(?,?)",(rid,uid))
+                    return self.summary(db,rid)
+                self.member(db,uid,rid)
+                if (method,action)==("POST","leave"):
+                    room=self.summary(db,rid)
+                    if uid==room["owner"]:
+                        db.execute("DELETE FROM rooms WHERE id=?",(rid,))
+                    else:
+                        db.execute("DELETE FROM members WHERE room=? AND user_id=?",(rid,uid))
+                    return {"ok":True}
+                if (method,action)==("POST","messages"):
+                    msg=string(body,"message",500)
+                    db.execute("INSERT INTO messages(room,author,body,created) VALUES(?,?,?,?)",(rid,uid,msg,now()))
+                    return {"ok":True}
+                if (method,action)==("GET","messages"):
+                    rows=db.execute("""SELECT m.id,u.name,m.body,m.created FROM messages m
+                        JOIN users u ON u.id=m.author WHERE room=? ORDER BY m.id DESC LIMIT 100""",(rid,)).fetchall()
+                    return {"messages":[dict(r) for r in reversed(rows)]}
+            m=re.fullmatch(r"/v1/saves/([a-z0-9-]{1,40})/([A-Za-z0-9_-]{1,32})",path)
+            if m:
+                game,slot=m.groups()
+                require(game in VERIFIED_GAMES,"game_not_supported",422)
+                if method=="GET":
+                    r=db.execute("SELECT data,revision FROM saves WHERE user_id=? AND game=? AND slot=?",(uid,game,slot)).fetchone()
+                    require(r,"save_not_found",404)
+                    return {"data":base64.b64encode(r["data"]).decode(),"revision":r["revision"]}
+                if method=="PUT":
+                    encoded=string(body,"data",700000,0)
+                    try: data=base64.b64decode(encoded,validate=True)
+                    except ValueError: raise Error(400,"invalid_base64")
+                    require(len(data)<=512*1024,"save_too_large",413)
+                    rev=integer(body,"revision",0,2**31-2)
+                    db.execute("BEGIN IMMEDIATE")
+                    current=db.execute("SELECT revision FROM saves WHERE user_id=? AND game=? AND slot=?",(uid,game,slot)).fetchone()
+                    require((current["revision"] if current else 0)==rev,"revision_conflict",409)
+                    db.execute("""INSERT INTO saves VALUES(?,?,?,?,?) ON CONFLICT(user_id,game,slot)
+                        DO UPDATE SET data=excluded.data,revision=excluded.revision""",(uid,game,slot,data,rev+1))
+                    return {"revision":rev+1}
+            if path.startswith("/v1/admin/"):
+                require(u["role"]=="admin","admin_required",403)
+                if (method,path)==("GET","/v1/admin/users"):
+                    return {"users":[dict(r) for r in db.execute("SELECT id,name,role,banned,last_seen,platform FROM users ORDER BY id LIMIT 500")]}
+                if (method,path)==("POST","/v1/admin/ban"):
+                    target=integer(body,"id",1,2**31-1)
+                    banned=body.get("banned")
+                    require(type(banned) is bool and target!=uid,"invalid_target")
+                    require(db.execute("UPDATE users SET banned=? WHERE id=? AND role='user'",(int(banned),target)).rowcount,"user_not_found",404)
+                    if banned:
+                        db.execute("DELETE FROM sessions WHERE user_id=?",(target,))
+                        db.execute("DELETE FROM rooms WHERE owner=?",(target,))
+                        db.execute("DELETE FROM members WHERE user_id=?",(target,))
+                    return {"ok":True}
+            raise Error(404,"not_found")
+
+class Handler(BaseHTTPRequestHandler):
+    def handle_api(self):
+        try:
+            length=int(self.headers.get("Content-Length","0"))
+            require(0<=length<=750000,"body_too_large",413)
+            body=json.loads(self.rfile.read(length)) if length else {}
+            require(isinstance(body,dict),"invalid_body")
+            auth=self.headers.get("Authorization","")
+            token=auth[7:] if auth.startswith("Bearer ") else None
+            payload=self.server.service.dispatch(self.command,self.path.split("?")[0],body,token)
+            code=200
+        except Error as e: code,payload=e.status,{"error":e.message}
+        except (ValueError,UnicodeError): code,payload=400,{"error":"invalid_request"}
+        except Exception:
+            self.log_error("Internal error")
+            code,payload=500,{"error":"internal_error"}
+        raw=json.dumps(payload,separators=(",",":")).encode()
+        self.send_response(code)
+        self.send_header("Content-Type","application/json; charset=utf-8")
+        self.send_header("Content-Length",str(len(raw)))
+        self.send_header("Cache-Control","no-store")
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.end_headers()
+        self.wfile.write(raw)
+    do_GET=do_POST=do_PUT=handle_api
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--db",default=os.getenv("ARCADIA_DB","arcadia.sqlite3"))
+    p.add_argument("--host",default="127.0.0.1")
+    p.add_argument("--port",type=int,default=8765)
+    p.add_argument("--create-admin")
+    args=p.parse_args()
+    svc=Service(args.db)
+    if args.create_admin:
+        pw=getpass.getpass("Admin password (12+ characters): ")
+        with svc.db() as db: print(svc.create_user(db,{"name":args.create_admin,"password":pw},"admin"))
+        return
+    server=ThreadingHTTPServer((args.host,args.port),Handler)
+    server.service=svc
+    print(f"ARCADIA Network {VERSION} listening on {args.host}:{args.port}",flush=True)
+    server.serve_forever()
+if __name__=="__main__": main()
