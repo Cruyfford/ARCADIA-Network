@@ -20,3 +20,13 @@ console/ps4/*.pkg.sha256
 
 # Generated PS4 diagnostic plugin builds
 console/ps4-plugin/build/
+
+# Shell Link test package generated outputs
+console/ps4-link/build/
+console/ps4-link/assets/
+console/ps4-link/sce_sys/
+console/ps4-link/sce_module/
+console/ps4-link/eboot.bin
+console/ps4-link/pkg.gp4
+console/ps4-link/*.pkg
+console/ps4-link/*.pkg.sha256

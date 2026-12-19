@@ -1,0 +1,52 @@
+name: ARCADIA Shell Link experimental package
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'console/ps4-link/**'
+      - 'tests/test_shell_link.py'
+      - '.github/workflows/build-ps4-link.yml'
+permissions:
+  contents: read
+jobs:
+  ps4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 fonts-dejavu-core python3-pil
+      - name: Fetch pinned OpenOrbis SDK
+        run: |
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o "$RUNNER_TEMP/oo.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/oo.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/oo"
+          tar xzf "$RUNNER_TEMP/oo.tar.gz" -C "$RUNNER_TEMP/oo"
+          SDK="$(find "$RUNNER_TEMP/oo" -name link.x -type f -print -quit)"
+          test -n "$SDK"
+          echo "OO_PS4_TOOLCHAIN=$(dirname "$SDK")" >> "$GITHUB_ENV"
+      - name: Build legacy packaging-only OpenSSL
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 https://www.openssl.org/source/old/1.1.1/openssl-1.1.1w.tar.gz -o openssl.tar.gz
+          echo "cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8  openssl.tar.gz" | sha256sum -c -
+          tar xzf openssl.tar.gz
+          cd openssl-1.1.1w
+          ./Configure linux-x86_64 shared no-tests --prefix="$RUNNER_TEMP/ssl11"
+          make -j"$(nproc)"
+          make install_sw
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ssl11/lib" >> "$GITHUB_ENV"
+          echo "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1" >> "$GITHUB_ENV"
+      - name: Test portable native client and server
+        run: python3 -m unittest discover -s tests -v
+      - name: Cross-compile and package
+        run: make -C console/ps4-link
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARCADIA-Shell-Link-PS4-v0.1.0
+          path: |
+            console/ps4-link/ARCADIA-Shell-Link-PS4-v0.1.0.pkg
+            console/ps4-link/ARCADIA-Shell-Link-PS4-v0.1.0.pkg.sha256
+          if-no-files-found: error

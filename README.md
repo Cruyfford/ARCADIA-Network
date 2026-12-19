@@ -77,3 +77,11 @@ The literal diamond photograph was removed from the active console UI. The UI dr
 
 ## Quick panel and reusable overlay SDK (v0.6.2)
 The session's Options panel is a compact independent UI layer with Resume, five levels of transparency (including zero interior fill), and Return to lobby. A small portable overlay component emits bounded render commands into an explicitly cooperating host's frame and consumes only controls explicitly forwarded while open; it never clears or presents the host scene, installs system hooks, or accesses network credentials. The SDL2 test host uses this same component. Tests verify hidden no-op rendering, bounded commands, opacity, input and navigation. The panel is not yet a PS4 shell overlay: device-specific integration and firmware certification remain pending.
+
+## Shell Link (separate v0.1.0 experiment)
+See [ARCADIA Shell Link](console/ps4-link/README.md). This standalone package
+uses the PS4 system-service launch API to request opening the installed
+ARCADIA Network title with the active local user, only on explicit selection.
+It reports the actual return code and stays separate from Network v0.6.2.
+No PSN or ShellUI changes are made; hardware testing and a compatible
+shell-extension adapter are still needed before a menu entry can be added.
