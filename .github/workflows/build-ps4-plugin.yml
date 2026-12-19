@@ -7,6 +7,10 @@ on:
       - 'console/ps4/src/arcadia.*'
       - 'server.py'
       - 'tests/test_plugin_network.py'
+      - 'tests/test_host_bridge.py'
+      - 'console/ps4/src/bridge.*'
+      - 'console/ps4/src/arena.*'
+      - 'console/ps4/tests/bridge_test.c'
       - '.github/workflows/build-ps4-plugin.yml'
 permissions:
   contents: read
@@ -42,12 +46,14 @@ jobs:
         run: |
           make -C console/ps4-plugin
           llvm-nm-18 -D --defined-only console/ps4-plugin/build/arcadia_network.elf > "$RUNNER_TEMP/network-symbols.txt"
+          grep -q ' arcadia_net_view$' "$RUNNER_TEMP/network-symbols.txt"
+          grep -q ' arcadia_net_abi_version$' "$RUNNER_TEMP/network-symbols.txt"
           grep -q ' arcadia_net_open$' "$RUNNER_TEMP/network-symbols.txt"
           grep -q ' arcadia_net_send$' "$RUNNER_TEMP/network-symbols.txt"
           grep -q ' arcadia_net_read$' "$RUNNER_TEMP/network-symbols.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: ARCADIA-PS4-network-PRX-v0.2
+          name: ARCADIA-PS4-network-PRX-v0.3
           path: |
             console/ps4-plugin/build/arcadia_compat.prx
             console/ps4-plugin/build/arcadia_compat.prx.sha256

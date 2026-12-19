@@ -10,6 +10,17 @@ extern "C" {
  * Network stack must already be initialized by the PS4 host. */
 typedef struct ArcadiaNetwork ArcadiaNetwork;
 typedef struct { int32_t id,seq,x,y; } ArcadiaPeerState;
+#define ARCADIA_NET_ABI 3u
+#define ARCADIA_VIEW_ROOMS 24
+typedef struct { char id[13],name[65]; int32_t players,capacity,is_owner; } ArcadiaRoomView;
+typedef struct {
+    char code[7],name[25],error[128],active_room[13];
+    int32_t user_id,count,friends,connected;
+    ArcadiaRoomView rooms[ARCADIA_VIEW_ROOMS];
+} ArcadiaView;
+uint32_t arcadia_net_abi_version(void);
+int arcadia_net_view(const ArcadiaNetwork *ctx, ArcadiaView *out, size_t size);
+int arcadia_net_create(ArcadiaNetwork *ctx);
 ArcadiaNetwork *arcadia_net_open(const char *private_ipv4, unsigned port);
 void arcadia_net_close(ArcadiaNetwork *ctx); /* local cleanup only; logout first */
 int arcadia_net_pair(ArcadiaNetwork *ctx);

@@ -36,3 +36,7 @@ The separate `arcadia_network.prx` adds explicit calls for original homebrew net
 Return codes: -1 error (see `arcadia_net_error`); 0 success for commands; polling returns 0 pending/1 approved; reading returns the count or -1. Returned strings belong to the context and may change on its next API call. Neither PRX is a verified console release. `tests/test_plugin_network.py` compiles the same C network API as a Linux shared library and exercises two authenticated contexts against a real loopback HTTP server, including authorization, duplicate sequence, rate-limit and cleanup tests. No PlayStation hardware was used for that test.
 
 The diagnostic PRX remains separately buildable. The network PRX is not a drop-in replacement for commercial network APIs, and does not display a console UI by itself.
+
+
+## v0.3 host ABI
+`arcadia_net_abi_version()` returns 3. `arcadia_net_view()` returns a size-checked copy of the profile, room list and connection state without exposing a bearer token or pairing secret. `arcadia_net_create()` creates an original demo room. The package test host uses dynamic in-process loading and explicit symbol lookup; the host must reject a differing ABI and must close network contexts before unloading. The system-integration flag remains off on every firmware.

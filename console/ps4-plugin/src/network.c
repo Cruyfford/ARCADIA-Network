@@ -76,3 +76,28 @@ API int arcadia_net_logout(ArcadiaNetwork *ctx) {
     ctx->client.user_id=0;
     return rc;
 }
+
+/* Versioned snapshot for an authorized in-process host; no session secrets. */
+API uint32_t arcadia_net_abi_version(void){return ARCADIA_NET_ABI;}
+API int arcadia_net_view(const ArcadiaNetwork *ctx,ArcadiaView *out,size_t size){
+    if(!ctx||!out||size!=sizeof *out)return -1;
+    const ArcClient *c=&ctx->client;
+    memset(out,0,sizeof *out);
+    memcpy(out->code,c->code,sizeof out->code);
+    memcpy(out->name,c->name,sizeof out->name);
+    memcpy(out->error,c->error,sizeof out->error);
+    memcpy(out->active_room,c->active_room,sizeof out->active_room);
+    out->user_id=c->user_id;out->count=c->count;out->friends=c->friends;
+    out->connected=(c->token[0]!=0);
+    if(out->count<0||out->count>ARCADIA_VIEW_ROOMS)return -1;
+    for(int i=0;i<out->count;i++){
+        const ArcRoom *r=&c->rooms[i];ArcadiaRoomView *v=&out->rooms[i];
+        memcpy(v->id,r->id,sizeof v->id);memcpy(v->name,r->name,sizeof v->name);
+        v->players=r->players;v->capacity=r->capacity;v->is_owner=r->is_owner;
+    }
+    return 0;
+}
+API int arcadia_net_create(ArcadiaNetwork *ctx){
+    if(!ctx||ctx->client.active_room[0])return -1;
+    return arc_create(&ctx->client);
+}

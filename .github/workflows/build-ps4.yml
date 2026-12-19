@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'console/ps4/**'
+      - 'console/ps4-plugin/**'
       - '.github/workflows/build-ps4.yml'
       - 'web/assets/hero.webp'
 permissions:
@@ -27,6 +28,14 @@ jobs:
           SDK="$(find "$RUNNER_TEMP/oo" -name link.x -type f -print -quit)"
           test -n "$SDK"
           echo "OO_PS4_TOOLCHAIN=$(dirname "$SDK")" >> "$GITHUB_ENV"
+      - name: Fetch pinned GoldHEN CRT and license
+        run: |
+          curl -fL --retry 3 https://raw.githubusercontent.com/GoldHEN/GoldHEN_Plugins_SDK/bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7/crt/crtprx.c -o "$RUNNER_TEMP/crtprx.c"
+          test "$(git hash-object "$RUNNER_TEMP/crtprx.c")" = "6d143da6fc4f2b6b357123ef5dbf9eb182d17de2"
+          echo "GOLDHEN_CRT=$RUNNER_TEMP/crtprx.c" >> "$GITHUB_ENV"
+          curl -fL --retry 3 https://raw.githubusercontent.com/GoldHEN/GoldHEN_Plugins_SDK/bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7/LICENSE -o "$RUNNER_TEMP/GoldHEN-LICENSE.txt"
+          test "$(git hash-object "$RUNNER_TEMP/GoldHEN-LICENSE.txt")" = "2cfe87bee2941af7b3bb82b2bb492f5f1e29757c"
+          echo "GOLDHEN_LICENSE=$RUNNER_TEMP/GoldHEN-LICENSE.txt" >> "$GITHUB_ENV"
       - name: Build legacy packaging-only OpenSSL
         run: |
           cd "$RUNNER_TEMP"
@@ -45,8 +54,8 @@ jobs:
         run: make -C console/ps4
       - uses: actions/upload-artifact@v4
         with:
-          name: ARCADIA-Network-PS4-v0.3.0
+          name: ARCADIA-Network-PS4-v0.5.0
           path: |
-            console/ps4/ARCADIA-Network-PS4-v0.3.0.pkg
-            console/ps4/ARCADIA-Network-PS4-v0.3.0.pkg.sha256
+            console/ps4/ARCADIA-Network-PS4-v0.5.0.pkg
+            console/ps4/ARCADIA-Network-PS4-v0.5.0.pkg.sha256
           if-no-files-found: error

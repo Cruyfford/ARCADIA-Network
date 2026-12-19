@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PLATFORMS = {"pc", "web", "ps3", "ps4", "ps5", "xbox360"}
 VERIFIED_GAMES = {"arcadia-demo"}
 SCHEMA = """
@@ -262,6 +262,7 @@ class Service:
                     db.execute("""INSERT INTO demo_state VALUES(?,?,?,?,?,?)
                         ON CONFLICT(room,user_id) DO UPDATE SET seq=excluded.seq,x=excluded.x,
                         y=excluded.y,updated_ms=excluded.updated_ms""",(rid,uid,seq,x,y,tick))
+                    db.execute("UPDATE users SET last_seen=? WHERE id=?",(now(),uid))
                     return {"ok":True,"seq":seq}
                 rows=db.execute("""SELECT d.user_id AS id,d.seq,d.x,d.y FROM demo_state d
                     JOIN users u ON u.id=d.user_id

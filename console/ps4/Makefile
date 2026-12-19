@@ -7,11 +7,11 @@ PKGTOOL := $(BIN)/PkgTool.Core
 TITLE := ARCADIA Network
 TITLE_ID := ARCA00001
 CONTENT_ID := IV0000-ARCA00001_00-ARCADIANETWORK00
-VER := 00.30
-OUT := ARCADIA-Network-PS4-v0.3.0.pkg
+VER := 00.50
+OUT := ARCADIA-Network-PS4-v0.5.0.pkg
 CFLAGS := --target=x86_64-pc-freebsd12-elf --sysroot=$(SDK) -isystem $(SDK)/include -DARCADIA_PS4 -fPIC -funwind-tables -std=c11 -O2 -Wall
 LDLIBS := -lSDL2 -lSceNet -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSceFreeType -lc++ -lc -lkernel
-OBJECTS := build/main.o build/arcadia.o
+OBJECTS := build/main.o build/arcadia.o build/bridge.o build/arena.o
 .PHONY: all clean prepare
 all: $(OUT)
 
@@ -23,8 +23,11 @@ prepare:
 	cp "$(SDK)/samples/hello_world/sce_sys/about/right.sprx" sce_sys/about/right.sprx
 	cp "$(SDK)/samples/hello_world/sce_module/libSceFios2.prx" sce_module/libSceFios2.prx
 	cp "$(SDK)/samples/hello_world/sce_module/libc.prx" sce_module/libc.prx
+	$(MAKE) -C ../ps4-plugin all
+	cp ../ps4-plugin/build/arcadia_network.prx sce_module/arcadia_network.prx
+	cp "$(GOLDHEN_LICENSE)" assets/GoldHEN-LICENSE.txt
 
-build/%.o: src/%.c src/arcadia.h | prepare
+build/%.o: src/%.c src/arcadia.h src/bridge.h src/arena.h ../ps4-plugin/src/network.h | prepare
 	$(CC) $(CFLAGS) -c $< -o $@
 
 eboot.bin: $(OBJECTS)
@@ -45,7 +48,7 @@ sce_sys/param.sfo: Makefile | prepare
 	$(PKGTOOL) sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value "$(TITLE_ID)"
 	$(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value "$(VER)"
 pkg.gp4: eboot.bin sce_sys/param.sfo | prepare
-	$(BIN)/create-gp4 -out $@ --content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png sce_module/libSceFios2.prx sce_module/libc.prx assets/hero.bmp assets/font.bmp assets/font-license.txt"
+	$(BIN)/create-gp4 -out $@ --content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png sce_module/libSceFios2.prx sce_module/libc.prx sce_module/arcadia_network.prx assets/GoldHEN-LICENSE.txt assets/hero.bmp assets/font.bmp assets/font-license.txt"
 
 $(OUT): pkg.gp4
 	$(PKGTOOL) pkg_build $< .

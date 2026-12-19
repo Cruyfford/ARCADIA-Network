@@ -31,7 +31,7 @@ EXPORT const char *g_pluginDesc = "Read-only PS4 firmware compatibility probe";
 #endif
 EXPORT const char *g_pluginAuth = "ARCADIA Network";
 #ifdef ARCADIA_NETWORK_BUILD
-EXPORT uint32_t g_pluginVersion = 0x00000200;
+EXPORT uint32_t g_pluginVersion = 0x00000300;
 #else
 EXPORT uint32_t g_pluginVersion = 0x00000100;
 #endif

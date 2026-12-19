@@ -2,7 +2,7 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.4.0 — development preview
+## Version 0.5.0 — development preview
 
 - Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
@@ -62,3 +62,7 @@ See the [ARCADIA diagnostic PRX compatibility probe](console/ps4-plugin/README.m
 
 ## Original multiplayer demo network plugin
 The experimental `arcadia_network.prx` exports an opt-in network API for an authorized homebrew host (pairing, profile, matchmaking, room membership, and bounded original-demo player snapshots). A two-client integration test exercises the same portable C API against the actual Python HTTP server. The PS4 build still needs hardware and loader verification. The plugin does not hook PSN, system menus, or commercial games; see [network SDK](console/ps4-plugin/README.md).
+
+
+## Native PRX test host (v0.5)
+The PS4 companion now explicitly loads the bundled ARCADIA network PRX into its own process, checks ABI 3 and resolves the required functions. It fails closed if the module does not load. An original interactive demo arena uses plugin calls over the trusted LAN: D-pad movement, live peer snapshots and an Options session panel. Linux integration tests use dynamic loading of a real shared module, including incompatible ABI rejection; PS4 hardware execution is still unverified. This is **not** PSN substitution, a system-wide overlay, or a supported commercial-game adapter.
