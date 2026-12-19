@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PLATFORMS = {"pc", "web", "ps3", "ps4", "ps5", "xbox360"}
 VERIFIED_GAMES = {"arcadia-demo"}
 SCHEMA = """
@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS members(
 CREATE TABLE IF NOT EXISTS messages(
  id INTEGER PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
  author INTEGER REFERENCES users(id), body TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS device_pairs(
+ code TEXT PRIMARY KEY, secret_hash TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,
+ user_id INTEGER REFERENCES users(id));
+CREATE TABLE IF NOT EXISTS pairing_throttle(
+ user_id INTEGER PRIMARY KEY REFERENCES users(id), window INTEGER NOT NULL, attempts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS saves(
  user_id INTEGER REFERENCES users(id), game TEXT, slot TEXT, data BLOB, revision INTEGER,
  PRIMARY KEY(user_id,game,slot));
@@ -72,8 +77,9 @@ def integer(body, key, low, high):
     return value
 
 class Service:
-    def __init__(self, path):
+    def __init__(self, path, enable_dev_pairing=False):
         self.path = str(path)
+        self.enable_dev_pairing = enable_dev_pairing
         with self.db() as db:
             db.executescript(SCHEMA)
             db.execute("PRAGMA journal_mode=WAL")
@@ -123,7 +129,7 @@ class Service:
     def dispatch(self, method, path, body, token=None):
         with self.db() as db:
             if (method,path)==("GET","/v1/health"):
-                return {"status":"ok","version":VERSION}
+                return {"status":"ok","version":VERSION,"dev_pairing":self.enable_dev_pairing}
             if (method,path)==("GET","/v1/games"):
                 return {"games":[{"id":"arcadia-demo","name":"ARCADIA Demo Protocol","status":"development"}],
                         "console_support":"not_verified"}
@@ -140,8 +146,47 @@ class Service:
                 db.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(raw),u["id"],now()+86400))
                 db.execute("UPDATE users SET last_seen=? WHERE id=?",(now(),u["id"]))
                 return {"token":raw,"expires_in":86400,"id":u["id"],"name":u["name"],"role":u["role"]}
+            if path.startswith("/v1/device/"):
+                require(self.enable_dev_pairing,"device_pairing_disabled",403)
+                if (method,path)==("POST","/v1/device/start"):
+                    require(body.get("platform")=="ps4","invalid_platform")
+                    db.execute("BEGIN IMMEDIATE")
+                    db.execute("DELETE FROM device_pairs WHERE expires<=?",(now(),))
+                    require(db.execute("SELECT count(*) FROM device_pairs").fetchone()[0]<100,"pairing_capacity",429)
+                    while True:
+                        code=f"{secrets.randbelow(1000000):06d}"
+                        if not db.execute("SELECT 1 FROM device_pairs WHERE code=?",(code,)).fetchone(): break
+                    secret=secrets.token_urlsafe(32)
+                    db.execute("INSERT INTO device_pairs VALUES(?,?,?,NULL)",(code,digest(secret),now()+300))
+                    return {"code":code,"device_secret":secret,"expires_in":300}
+                if (method,path)==("POST","/v1/device/poll"):
+                    secret=string(body,"device_secret",64,32)
+                    db.execute("BEGIN IMMEDIATE")
+                    row=db.execute("SELECT * FROM device_pairs WHERE secret_hash=? AND expires>?",(digest(secret),now())).fetchone()
+                    require(row is not None,"pairing_expired",404)
+                    if row["user_id"] is None: return {"state":"pending"}
+                    user=db.execute("SELECT * FROM users WHERE id=? AND banned=0",(row["user_id"],)).fetchone()
+                    require(user is not None,"pairing_denied",403)
+                    raw=secrets.token_urlsafe(32)
+                    db.execute("INSERT INTO sessions VALUES(?,?,?)",(digest(raw),user["id"],now()+28800))
+                    db.execute("DELETE FROM device_pairs WHERE code=?",(row["code"],))
+                    return {"state":"approved","token":raw,"name":user["name"],"expires_in":28800}
             u=self.user(db,token)
             uid=u["id"]
+            if (method,path)==("POST","/v1/device/approve"):
+                code=string(body,"code",6,6)
+                require(re.fullmatch(r"[0-9]{6}",code),"invalid_code")
+                db.execute("BEGIN IMMEDIATE")
+                row=db.execute("SELECT * FROM pairing_throttle WHERE user_id=?",(uid,)).fetchone()
+                window=now()//300
+                attempts=(row["attempts"] if row and row["window"]==window else 0)+1
+                require(attempts<=10,"pairing_rate_limit",429)
+                db.execute("INSERT INTO pairing_throttle VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET window=excluded.window,attempts=excluded.attempts",(uid,window,attempts))
+                if not db.execute("UPDATE device_pairs SET user_id=? WHERE code=? AND expires>? AND user_id IS NULL",(uid,code,now())).rowcount:
+                    db.commit()
+                    raise Error(404,"pairing_code_not_found")
+                return {"ok":True}
+
             if (method,path)==("POST","/v1/auth/logout"):
                 db.execute("DELETE FROM sessions WHERE token=?",(digest(token),))
                 return {"ok":True}
@@ -317,8 +362,9 @@ def main():
     p.add_argument("--host",default="127.0.0.1")
     p.add_argument("--port",type=int,default=8765)
     p.add_argument("--create-admin")
+    p.add_argument("--enable-dev-pairing",action="store_true",help="Enable PS4 pairing ONLY on a trusted local test network")
     args=p.parse_args()
-    svc=Service(args.db)
+    svc=Service(args.db,enable_dev_pairing=args.enable_dev_pairing)
     if args.create_admin:
         pw=getpass.getpass("Admin password (12+ characters): ")
         with svc.db() as db: print(svc.create_user(db,{"name":args.create_admin,"password":pw},"admin"))

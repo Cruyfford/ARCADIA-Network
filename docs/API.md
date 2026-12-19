@@ -29,3 +29,13 @@ All protected routes use Authorization: Bearer <token>. POST and PUT accept JSON
 | POST | /v1/admin/ban | id (user ID), banned (boolean) | Admin |
 
 The accepted demo game ID is arcadia-demo. Console identifiers pc, web, ps3, ps4, ps5, xbox360 are accepted as presence metadata, not a claim of working console support. The demo client uses this API only.
+
+## Trusted-LAN device pairing (opt in with --enable-dev-pairing)
+
+| Method | Route | Payload | Access |
+|---|---|---|---|
+| POST | /v1/device/start | platform: ps4 | Public, opt-in only |
+| POST | /v1/device/approve | code | Signed-in web user |
+| POST | /v1/device/poll | device_secret | Holder of temporary device secret |
+
+Codes expire after five minutes. Polling delivers a new eight-hour session once, never the account password. Approvals are throttled per signed-in user. This is local test-only HTTP.

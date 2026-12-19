@@ -11,7 +11,7 @@ Implemented: accounts, sessions, presence, friends, lobbies, chat, matching, dem
 
 ## 0.3+ — native client research
 - PS3 HEN/CFW: first test a legal homebrew API client; build on the appropriate open development toolchain and test on user-owned hardware.
-- PS4 Jailbreak: separate client implementation and hardware/firmware test matrix.
+- PS4: native companion prototype source and CI package target added in 0.3. Portable C client passes server integration tests; cross-compile and physical console testing remain necessary. Native commercial-game adapters are not implemented.
 - PS5 and Xbox 360: investigate available homebrew APIs before claiming support.
 - Per-game adapters: document supported title IDs, versions, platforms, networking modes, legal availability, and evidence of successful tests. No fabricated compatibility entries.
 - Prioritize original homebrew multiplayer games and games with documented or authorized dedicated-server interfaces.

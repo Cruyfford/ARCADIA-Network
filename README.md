@@ -2,7 +2,7 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.2.0 — development preview
+## Version 0.3.0 — development preview
 
 - Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
@@ -12,7 +12,7 @@ Independent multiplayer-network prototype inspired by community game-revival ser
 - Room messages.
 - Versioned, account-isolated demo cloud save slots (512 KiB maximum).
 - Local administrator creation, user listing, banning/unbanning and session revocation.
-- Console identifiers are metadata only. No PS3/PS4/PS5/Xbox 360 plugin, PKG, native game handshake, game transport/relay, voice, trophies, original-game server compatibility or live cloud deployment exists yet.
+- Native PS4 companion source and experimental build workflow: trusted-LAN pairing, room discovery, matchmaking and controller navigation. Portable networking tested locally; actual PS4 build/install/hardware operation must be verified separately. No commercial game handshake, game transport/relay, voice, trophies, or live cloud deployment.
 
 ## Run locally (Windows, macOS, Linux)
 
@@ -52,3 +52,6 @@ See [API reference](docs/API.md) and [roadmap](docs/ROADMAP.md). The protocol is
 
 ## Visual direction
 The new interface uses generated original sci-fi artwork in web/assets, not game artwork or proprietary UI. Demo room names, counts, friends and state are retrieved from the service. A PS4-native application will need a separate television/gamepad UI and a tested homebrew toolchain; this web portal does not constitute a PKG.
+
+## PS4 development client
+See [PS4 companion build and local test instructions](console/ps4/README.md). Until the build and physical device tests succeed, do not claim PS4 hardware compatibility.

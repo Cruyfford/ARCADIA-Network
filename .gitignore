@@ -7,3 +7,13 @@ __pycache__/
 *.db-wal
 *.db-shm
 .env
+
+# Generated PS4 build outputs, never commit SDK or packages
+console/ps4/build/
+console/ps4/assets/
+console/ps4/sce_sys/
+console/ps4/sce_module/
+console/ps4/eboot.bin
+console/ps4/pkg.gp4
+console/ps4/*.pkg
+console/ps4/*.pkg.sha256
