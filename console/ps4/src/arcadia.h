@@ -2,6 +2,8 @@
 #define ARCADIA_CLIENT_H
 #include <stddef.h>
 #define ARC_MAX_ROOMS 24
+#define ARC_MAX_PEERS 32
+typedef struct { int id,seq,x,y; } ArcPeerState;
 typedef struct { char id[13],name[65]; int players,capacity,is_owner; } ArcRoom;
 typedef struct {
     char host[16], code[7], secret[65], token[65], name[25], error[128], active_room[13];
@@ -18,4 +20,6 @@ int arc_match(ArcClient *c);
 int arc_join(ArcClient *c,const char *id);
 int arc_leave(ArcClient *c);
 int arc_logout(ArcClient *c);
+int arc_state_send(ArcClient *c,int seq,int x,int y);
+int arc_state_read(ArcClient *c,ArcPeerState *out,size_t capacity);
 #endif

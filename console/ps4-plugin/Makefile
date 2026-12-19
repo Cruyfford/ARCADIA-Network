@@ -4,8 +4,10 @@ CC := clang-18
 LD := ld.lld-18
 CFLAGS := --target=x86_64-pc-freebsd12-elf -isysroot "$(SDK)" -isystem "$(SDK)/include" -fPIC -funwind-tables -std=c11 -O2 -Wall -Wextra -Werror
 PRX := build/arcadia_compat.prx
+NET_PRX := build/arcadia_network.prx
+CLIENT := ../ps4/src
 .PHONY: all check clean
-all: $(PRX) $(PRX).sha256
+all: $(PRX) $(PRX).sha256 $(NET_PRX) $(NET_PRX).sha256
 
 build:
 	mkdir -p $@
@@ -13,11 +15,30 @@ build:
 build/%.o: src/%.c src/compat.h | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
+build/plugin_net.o: src/plugin.c src/compat.h | build
+	$(CC) $(CFLAGS) -DARCADIA_NETWORK_BUILD -c $< -o $@
+
+build/network.o: src/network.c src/network.h $(CLIENT)/arcadia.h | build
+	$(CC) $(CFLAGS) -fvisibility=hidden -I$(CLIENT) -c $< -o $@
+
+build/client.o: $(CLIENT)/arcadia.c $(CLIENT)/arcadia.h | build
+	$(CC) $(CFLAGS) -fvisibility=hidden -DARCADIA_PS4 -I$(CLIENT) -c $< -o $@
+
 build/crtprx.o: $(GOLDHEN_CRT) | build
 	$(CC) --target=x86_64-pc-linux-gnu -ffreestanding -nostdlib -fno-builtin -fPIC -isysroot "$(SDK)" -isystem "$(SDK)/include" -c $< -o $@
 
 build/arcadia_compat.elf: build/compat.o build/plugin.o build/crtprx.o
 	$(LD) -m elf_x86_64 -pie --script "$(SDK)/link.x" -e _init --eh-frame-hdr -L"$(SDK)/lib" $^ -lSceLibcInternal -lkernel -o $@
+
+build/arcadia_network.elf: build/compat.o build/plugin_net.o build/network.o build/client.o build/crtprx.o
+	$(LD) -m elf_x86_64 -pie --export-dynamic --script "$(SDK)/link.x" -e _init --eh-frame-hdr -L"$(SDK)/lib" $^ -lSceLibcInternal -lkernel -lSceNet -lSceSysmodule -o $@
+
+$(NET_PRX): build/arcadia_network.elf
+	"$(SDK)/bin/linux/create-fself" -in=$< -out=build/arcadia_network.oelf --lib=$@ --paid 0x3800000000000011
+	test -s $@
+
+$(NET_PRX).sha256: $(NET_PRX)
+	cd build && sha256sum arcadia_network.prx > arcadia_network.prx.sha256
 
 $(PRX): build/arcadia_compat.elf
 	"$(SDK)/bin/linux/create-fself" -in=$< -out=build/arcadia_compat.oelf --lib=$@ --paid 0x3800000000000011

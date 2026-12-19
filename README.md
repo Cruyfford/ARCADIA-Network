@@ -2,7 +2,7 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.3.0 — development preview
+## Version 0.4.0 — development preview
 
 - Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
@@ -12,7 +12,7 @@ Independent multiplayer-network prototype inspired by community game-revival ser
 - Room messages.
 - Versioned, account-isolated demo cloud save slots (512 KiB maximum).
 - Local administrator creation, user listing, banning/unbanning and session revocation.
-- Native PS4 companion source and experimental build workflow: trusted-LAN pairing, room discovery, matchmaking and controller navigation. Portable networking tested locally; actual PS4 build/install/hardware operation must be verified separately. No commercial game handshake, game transport/relay, voice, trophies, or live cloud deployment.
+- Native PS4 companion source and experimental build workflow: trusted-LAN pairing, room discovery, matchmaking and controller navigation. Portable networking tested locally; actual PS4 build/install/hardware operation must be verified separately. No commercial game handshake, commercial game transport/relay, voice, trophies, or live cloud deployment.
 
 ## Run locally (Windows, macOS, Linux)
 
@@ -58,3 +58,7 @@ See [PS4 companion build and local test instructions](console/ps4/README.md). Un
 
 ## PS4 multi-firmware integration groundwork
 See the [ARCADIA diagnostic PRX compatibility probe](console/ps4-plugin/README.md). It is a separate read-only compatibility stage with runtime firmware classification, host lifecycle tests, and a dedicated cross-build workflow. No system integration or game networking is enabled until a physical-device compatibility profile has been verified.
+
+
+## Original multiplayer demo network plugin
+The experimental `arcadia_network.prx` exports an opt-in network API for an authorized homebrew host (pairing, profile, matchmaking, room membership, and bounded original-demo player snapshots). A two-client integration test exercises the same portable C API against the actual Python HTTP server. The PS4 build still needs hardware and loader verification. The plugin does not hook PSN, system menus, or commercial games; see [network SDK](console/ps4-plugin/README.md).

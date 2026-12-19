@@ -22,3 +22,17 @@ Reference: [GoldHEN releases](https://github.com/GoldHEN/GoldHEN/releases), [Plu
 
 ## العربية
 هذه إضافة فحص توافق فقط، منفصلة عن PKG. تتعرف على إصدار النظام الذي يبلّغ عنه الجهاز دون عناوين ذاكرة ثابتة. لا تغيّر واجهة PS4 أو PSN ولا تتصل بخوادم ARCADIA حتى الآن. لا نعتبر أي إصدار مدعوماً فعلياً قبل تجربته على جهاز حقيقي.
+
+
+## v0.2 opt-in network API
+The separate `arcadia_network.prx` adds explicit calls for original homebrew network integration; it retains the same read-only compatibility probe on load. No network is contacted during load/unload, and no system adapters are enabled. It uses the existing ARCADIA client via `src/network.h`. The authorized host initializes PS4 networking first, uses a worker thread (calls use blocking HTTP), and serializes operations per context. Do not inject into system processes or arbitrary games.
+
+1. Run `python server.py --host <PC private IPv4> --enable-dev-pairing` on a trusted LAN. Never expose the HTTP service publicly or use a PSN password.
+2. An authorized homebrew host calls `arcadia_net_open` with the local IP and port, `arcadia_net_pair`, displays `arcadia_net_code`, and polls `arcadia_net_poll` until the user approves in the web portal. Do not poll rapidly.
+3. `arcadia_net_refresh` retrieves the linked profile; `arcadia_net_match` finds an original demo room.
+4. `arcadia_net_send(ctx,seq,x,y)` publishes bounded movement coordinates; `arcadia_net_read` returns current room snapshots. Call at up to 10 Hz, with a monotonic sequence for the current membership (the host may read its existing sequence before publishing). The server is authoritative for membership but not game simulation.
+5. Explicitly leave, logout, and close the context. Closing only wipes local state; the server session otherwise expires automatically. Do not call APIs from plugin unload or after the context is freed.
+
+Return codes: -1 error (see `arcadia_net_error`); 0 success for commands; polling returns 0 pending/1 approved; reading returns the count or -1. Returned strings belong to the context and may change on its next API call. Neither PRX is a verified console release. `tests/test_plugin_network.py` compiles the same C network API as a Linux shared library and exercises two authenticated contexts against a real loopback HTTP server, including authorization, duplicate sequence, rate-limit and cleanup tests. No PlayStation hardware was used for that test.
+
+The diagnostic PRX remains separately buildable. The network PRX is not a drop-in replacement for commercial network APIs, and does not display a console UI by itself.

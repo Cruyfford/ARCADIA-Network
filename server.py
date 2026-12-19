@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 PLATFORMS = {"pc", "web", "ps3", "ps4", "ps5", "xbox360"}
 VERIFIED_GAMES = {"arcadia-demo"}
 SCHEMA = """
@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS rooms(
 CREATE TABLE IF NOT EXISTS members(
  room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id),
  PRIMARY KEY(room,user_id));
+CREATE TABLE IF NOT EXISTS demo_state(
+ room TEXT NOT NULL, user_id INTEGER NOT NULL, seq INTEGER NOT NULL,
+ x INTEGER NOT NULL, y INTEGER NOT NULL, updated_ms INTEGER NOT NULL,
+ PRIMARY KEY(room,user_id),
+ FOREIGN KEY(room,user_id) REFERENCES members(room,user_id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS messages(
  id INTEGER PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
  author INTEGER REFERENCES users(id), body TEXT NOT NULL, created INTEGER NOT NULL);
@@ -237,6 +242,32 @@ class Service:
                 db.execute("INSERT INTO rooms VALUES(?,?,?,?,?,?)",(rid,uid,game,name,capacity,now()))
                 db.execute("INSERT INTO members VALUES(?,?)",(rid,uid))
                 return self.summary(db,rid)
+            # Original demo only: authenticated room-scoped, bounded state snapshots.
+            # Not a transparent transport or an implementation of any commercial game protocol.
+            state_match=re.fullmatch(r"/v1/rooms/([0-9a-f]{12})/state",path)
+            if state_match and method in {"GET","POST"}:
+                rid=state_match.group(1)
+                require(self.enable_dev_pairing,"demo_state_disabled",403)
+                if method=="POST": db.execute("BEGIN IMMEDIATE")
+                self.member(db,uid,rid)
+                require(self.summary(db,rid)["game"]=="arcadia-demo","game_not_supported",422)
+                tick=int(time.time()*1000)
+                if method=="POST":
+                    seq=integer(body,"seq",1,2**31-1)
+                    x=integer(body,"x",0,10000); y=integer(body,"y",0,10000)
+                    old=db.execute("SELECT seq,updated_ms FROM demo_state WHERE room=? AND user_id=?",(rid,uid)).fetchone()
+                    if old:
+                        require(seq>old["seq"],"state_sequence_conflict",409)
+                        require(tick-old["updated_ms"]>=100,"state_rate_limit",429)
+                    db.execute("""INSERT INTO demo_state VALUES(?,?,?,?,?,?)
+                        ON CONFLICT(room,user_id) DO UPDATE SET seq=excluded.seq,x=excluded.x,
+                        y=excluded.y,updated_ms=excluded.updated_ms""",(rid,uid,seq,x,y,tick))
+                    return {"ok":True,"seq":seq}
+                rows=db.execute("""SELECT d.user_id AS id,d.seq,d.x,d.y FROM demo_state d
+                    JOIN users u ON u.id=d.user_id
+                    WHERE d.room=? AND u.banned=0 AND d.updated_ms>? ORDER BY d.user_id LIMIT 32""",
+                    (rid,tick-20000)).fetchall()
+                return {"players":[dict(r) for r in rows]}
             m=re.fullmatch(r"/v1/rooms/([0-9a-f]{12})/(join|leave|messages)",path)
             if m:
                 rid,action=m.groups()

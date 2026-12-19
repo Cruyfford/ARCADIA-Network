@@ -1,9 +1,12 @@
-name: ARCADIA PS4 compatibility PRX (diagnostic)
+name: ARCADIA PS4 plugin PRX (experimental)
 on:
   workflow_dispatch:
   push:
     paths:
       - 'console/ps4-plugin/**'
+      - 'console/ps4/src/arcadia.*'
+      - 'server.py'
+      - 'tests/test_plugin_network.py'
       - '.github/workflows/build-ps4-plugin.yml'
 permissions:
   contents: read
@@ -14,7 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test firmware parser and plugin lifecycle on Linux
-        run: make -C console/ps4-plugin check
+        run: |
+          make -C console/ps4-plugin check
+          python3 -m unittest discover -s tests -v
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -33,14 +38,22 @@ jobs:
           echo "GOLDHEN_CRT=$RUNNER_TEMP/crtprx.c" >> "$GITHUB_ENV"
           curl -fL --retry 3 https://raw.githubusercontent.com/GoldHEN/GoldHEN_Plugins_SDK/bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7/LICENSE -o console/ps4-plugin/build/GoldHEN-LICENSE.txt
           test "$(git hash-object console/ps4-plugin/build/GoldHEN-LICENSE.txt)" = "2cfe87bee2941af7b3bb82b2bb492f5f1e29757c"
-      - name: Build diagnostic PRX
-        run: make -C console/ps4-plugin
+      - name: Build diagnostic and opt-in network PRXs
+        run: |
+          make -C console/ps4-plugin
+          llvm-nm-18 -D --defined-only console/ps4-plugin/build/arcadia_network.elf > "$RUNNER_TEMP/network-symbols.txt"
+          grep -q ' arcadia_net_open$' "$RUNNER_TEMP/network-symbols.txt"
+          grep -q ' arcadia_net_send$' "$RUNNER_TEMP/network-symbols.txt"
+          grep -q ' arcadia_net_read$' "$RUNNER_TEMP/network-symbols.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: ARCADIA-PS4-compatibility-probe-v0.1
+          name: ARCADIA-PS4-network-PRX-v0.2
           path: |
             console/ps4-plugin/build/arcadia_compat.prx
             console/ps4-plugin/build/arcadia_compat.prx.sha256
+            console/ps4-plugin/build/arcadia_network.prx
+            console/ps4-plugin/build/arcadia_network.prx.sha256
+            console/ps4-plugin/src/network.h
             console/ps4-plugin/README.md
             console/ps4-plugin/build/GoldHEN-LICENSE.txt
           if-no-files-found: error

@@ -39,3 +39,11 @@ The accepted demo game ID is arcadia-demo. Console identifiers pc, web, ps3, ps4
 | POST | /v1/device/poll | device_secret | Holder of temporary device secret |
 
 Codes expire after five minutes. Polling delivers a new eight-hour session once, never the account password. Approvals are throttled per signed-in user. This is local test-only HTTP.
+
+
+## Original demo player snapshots (trusted LAN only)
+Available only with `--enable-dev-pairing`, authenticated members of an `arcadia-demo` room:
+- POST `/v1/rooms/{id}/state`: `{"seq":1,"x":125,"y":500}`. Sequence must increase (positive signed 32-bit); coordinates are integers 0–10000. A member may publish at most once every 100 ms; repeated/stale sequences are rejected. Each player occupies at most one row.
+- GET `/v1/rooms/{id}/state`: `{"players":[{"id":1,"seq":1,"x":125,"y":500}]}`. Maximum 32 entries; only snapshots younger than 20 seconds, filtered by room membership and ban state. Leaving a room removes the state; owner leaving closes the room.
+
+This is a low-frequency, server-mediated snapshot demo, not general-purpose game netcode, rollback, a LAN-to-internet bridge or a PSN protocol.

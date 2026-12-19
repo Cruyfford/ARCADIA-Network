@@ -19,6 +19,7 @@
 static int err(ArcClient*c,const char*msg){snprintf(c->error,sizeof c->error,"%s",msg);return -1;}
 int arc_local_host(const char *host){
  unsigned a,b,c,d;char extra;
+ if(!host||strlen(host)>15||strspn(host,"0123456789.")!=strlen(host))return 0;
  if(sscanf(host,"%u.%u.%u.%u%c",&a,&b,&c,&d,&extra)!=4||a>255||b>255||c>255||d>255)return 0;
  /* Reject anything except loopback and RFC1918 addresses. */
  return a==127||a==10||(a==172&&b>=16&&b<=31)||(a==192&&b==168);
@@ -141,3 +142,36 @@ int arc_join(ArcClient*c,const char*id){char path[64];if(!id_valid(id))return er
 int arc_leave(ArcClient*c){char*out=malloc(BUF),path[64];int r;if(!out)return err(c,"Out of memory");if(!id_valid(c->active_room)){free(out);return err(c,"No active room");}
  snprintf(path,sizeof path,"/rooms/%s/leave",c->active_room);r=send_simple(c,"POST",path,"{}",out);if(!r)c->active_room[0]=0;free(out);return r;}
 int arc_logout(ArcClient*c){char*out=malloc(BUF);int r=-1;if(out){r=send_simple(c,"POST","/auth/logout","{}",out);free(out);}c->token[0]=c->name[0]=c->active_room[0]=0;c->count=0;c->friends=0;return r;}
+
+/* Low-rate demo snapshot transport; no commercial game protocol. */
+int arc_state_send(ArcClient*c,int seq,int x,int y){
+ char route[64],body[100],*out;int r;
+ if(!id_valid(c->active_room)||seq<1||x<0||x>10000||y<0||y>10000)return err(c,"Invalid room or state");
+ out=malloc(BUF);if(!out)return err(c,"Out of memory");
+ snprintf(route,sizeof route,"/rooms/%s/state",c->active_room);
+ snprintf(body,sizeof body,"{\"seq\":%d,\"x\":%d,\"y\":%d}",seq,x,y);
+ r=send_simple(c,"POST",route,body,out);free(out);return r;
+}
+int arc_state_read(ArcClient*c,ArcPeerState*out,size_t capacity){
+ char route[64],*response;int count=0,result=-1;ArcPeerState temporary[ARC_MAX_PEERS];
+ if(!out||capacity<1||capacity>ARC_MAX_PEERS||!id_valid(c->active_room))return err(c,"Invalid room or output capacity");
+ response=malloc(BUF);if(!response)return err(c,"Out of memory");
+ snprintf(route,sizeof route,"/rooms/%s/state",c->active_room);
+ if(send_simple(c,"GET",route,NULL,response))goto done;
+ const char*p=field(response,"players");
+ if(!p||*p!='['){err(c,"Invalid state list");goto done;}
+ p=ws(p+1);
+ while(*p=='{'){
+  ArcPeerState state;
+  if(count>=ARC_MAX_PEERS||!get_int(p,"id",&state.id)||state.id<1||
+     !get_int(p,"seq",&state.seq)||state.seq<1||
+     !get_int(p,"x",&state.x)||state.x>10000||!get_int(p,"y",&state.y)||state.y>10000){
+      err(c,"Invalid player state");goto done;
+  }
+  temporary[count++]=state;p=skip_value(p,0);if(!p){err(c,"Invalid player object");goto done;}
+  p=ws(p);if(*p==']')break;if(*p!=','){err(c,"Invalid state list");goto done;}p=ws(p+1);
+ }
+ if(*p!=']'||(size_t)count>capacity){err(c,"State list exceeds output capacity or is malformed");goto done;}
+ memcpy(out,temporary,(size_t)count*sizeof *out);result=count;
+ done:free(response);return result;
+}

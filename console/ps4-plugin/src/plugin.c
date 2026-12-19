@@ -22,10 +22,19 @@ _Static_assert(sizeof(OrbisKernelSwVersion) == 40, "unexpected firmware ABI");
 #define EXPORT __attribute__((visibility("default")))
 #define HIDDEN __attribute__((visibility("hidden")))
 
+#ifdef ARCADIA_NETWORK_BUILD
+EXPORT const char *g_pluginName = "ARCADIA Network";
+EXPORT const char *g_pluginDesc = "Opt-in independent LAN demo network API";
+#else
 EXPORT const char *g_pluginName = "ARCADIA Compatibility";
 EXPORT const char *g_pluginDesc = "Read-only PS4 firmware compatibility probe";
+#endif
 EXPORT const char *g_pluginAuth = "ARCADIA Network";
+#ifdef ARCADIA_NETWORK_BUILD
+EXPORT uint32_t g_pluginVersion = 0x00000200;
+#else
 EXPORT uint32_t g_pluginVersion = 0x00000100;
+#endif
 
 static ArcadiaCompatibility last_result;
 
