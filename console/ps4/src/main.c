@@ -7,6 +7,7 @@
 #include "arcadia.h"
 #include "bridge.h"
 #include "arena.h"
+#include "overlay.h"
 #include "font_metrics.h"
 #define W 1280
 #define H 720
@@ -33,7 +34,8 @@ static ArcadiaBridge api;
 static ArcadiaNetwork *context;
 static ArenaLocal local;
 static ArcadiaPeerState peers[32];
-static int peer_count=0,overlay=0,arena_needs_sync=1;
+static int peer_count=0,arena_needs_sync=1;
+static ArcadiaOverlay overlay;
 static uint32_t next_tick=0;
 static Job work;
 static int screen=SETUP,select_item=0,digit=0,quit=0,net_ok=0;
@@ -109,7 +111,7 @@ static void frame(int x,int y,int w,int h,int radius,int r,int g,int b,int alpha
  }
 }
 static void glass_alpha(int x,int y,int w,int h,int focus,int opacity){
- round_box(x,y,w,h,16,9,22,35,opacity);
+ if(opacity>0)round_box(x,y,w,h,16,9,22,35,opacity);
  frame(x,y,w,h,16,focus?184:170,focus?239:204,focus?255:223,focus?240:128,focus?2:1);
 }
 static void glass(int x,int y,int w,int h,int focus){glass_alpha(x,y,w,h,focus,focus?79:53);}
@@ -216,9 +218,9 @@ static void complete(void){
  case POLL:if(work.rc==1){screen=HOME;select_item=0;snprintf(notice,sizeof notice,"Welcome, %s.",client.name);}
   else{next_poll=SDL_GetTicks()+2500;snprintf(notice,sizeof notice,"Waiting for account approval...");}break;
  case MATCH:case CREATE:case JOIN:
-  arena_reset(&local);peer_count=0;arena_needs_sync=1;screen=ARENA;overlay=0;next_tick=SDL_GetTicks();
+  arena_reset(&local);peer_count=0;arena_needs_sync=1;screen=ARENA;overlay.visible=0;next_tick=SDL_GetTicks();
   snprintf(notice,sizeof notice,"Joining original ARCADIA test arena.");break;
- case LEAVE:peer_count=0;arena_reset(&local);screen=HOME;overlay=0;
+ case LEAVE:peer_count=0;arena_reset(&local);screen=HOME;overlay.visible=0;
   snprintf(notice,sizeof notice,"Left the room.");break;
  default:if(select_item>3+client.count)select_item=0;snprintf(notice,sizeof notice,"Network updated.");break;
  }
@@ -226,12 +228,21 @@ static void complete(void){
 static void format_ip(char out[16]){unsigned a[4];for(int i=0;i<4;i++)a[i]=(unsigned)((ipdigits[i*3]-'0')*100+(ipdigits[i*3+1]-'0')*10+ipdigits[i*3+2]-'0');snprintf(out,16,"%u.%u.%u.%u",a[0]%1000,a[1]%1000,a[2]%1000,a[3]%1000);}
 static void action(int b){
  if(screen==ARENA){
-  if(b==OPTIONS){overlay=!overlay;return;}
-  if(b==O){overlay=0;screen=HOME;return;}
-  if(!overlay){
-   if(b==LEFT)arena_move(&local,-450,0);else if(b==RIGHT)arena_move(&local,450,0);
-   else if(b==UP)arena_move(&local,0,-450);else if(b==DOWN)arena_move(&local,0,450);
+  if(b==OPTIONS){if(overlay.visible)arcadia_overlay_input(&overlay,ARC_OVERLAY_BACK);else arcadia_overlay_show(&overlay);return;}
+  if(overlay.visible){
+   ArcadiaOverlayInput input;
+   switch(b){
+    case UP:input=ARC_OVERLAY_UP;break;case DOWN:input=ARC_OVERLAY_DOWN;break;
+    case LEFT:input=ARC_OVERLAY_LEFT;break;case RIGHT:input=ARC_OVERLAY_RIGHT;break;
+    case X:input=ARC_OVERLAY_SELECT;break;case O:input=ARC_OVERLAY_BACK;break;
+    default:return;
+   }
+   if(arcadia_overlay_input(&overlay,input)==ARC_OVERLAY_LOBBY)screen=HOME;
+   return;
   }
+  if(b==O){screen=HOME;return;}
+  if(b==LEFT)arena_move(&local,-450,0);else if(b==RIGHT)arena_move(&local,450,0);
+  else if(b==UP)arena_move(&local,0,-450);else if(b==DOWN)arena_move(&local,0,450);
   return;
  }
  if(worker)return;
@@ -246,7 +257,7 @@ static void action(int b){
  else if(screen==HOME){int max=3+client.count;
   if(b==UP)select_item=(select_item+max)%(max+1);else if(b==DOWN)select_item=(select_item+1)%(max+1);
   else if(b==OPTIONS)run(REFRESH,NULL);
-  else if(b==TRIANGLE&&client.active_room[0]){screen=ARENA;overlay=0;arena_needs_sync=1;next_tick=SDL_GetTicks();}
+  else if(b==TRIANGLE&&client.active_room[0]){screen=ARENA;overlay.visible=0;arena_needs_sync=1;next_tick=SDL_GetTicks();}
   else if(b==O&&client.active_room[0])run(LEAVE,NULL);
   else if(b==X){if(select_item==0||select_item==1||select_item>=4){if(client.active_room[0]){snprintf(notice,sizeof notice,"Leave your current room with O before joining another.");return;}}
    if(select_item==0)run(MATCH,NULL);else if(select_item==1)run(CREATE,NULL);else if(select_item==2)run(REFRESH,NULL);else if(select_item==3)run(LOGOUT,NULL);else if(select_item-4<client.count)run(JOIN,client.rooms[select_item-4].id);}
@@ -357,9 +368,15 @@ static void draw_pair(void){
  button_key(58,574,"X","Check");button_key(190,574,"SQ","New code");button_key(399,574,"O","Back");
  footer("PS4 development preview  /  Never enter your PSN password");
 }
+/* Renderer adapter: the portable overlay only emits bounded drawing commands.
+ * It never clears, presents or owns the SDL renderer. */
+static void overlay_panel(void *u,int x,int y,int w,int h,int focus,int a){(void)u;glass_alpha(x,y,w,h,focus,a);}
+static void overlay_text(void *u,int x,int y,int size,int bold,const char *s,int r,int g,int b,int max){(void)u;type(x,y,size,bold,s,r,g,b,max);}
+static void overlay_line(void *u,int x,int y,int x2,int y2,int r,int g,int b,int a){(void)u;line(x,y,x2,y2,r,g,b,a);}
+static const ArcadiaOverlayPainter overlay_painter={NULL,overlay_panel,overlay_text,overlay_line};
 static void draw_arena(void){
  char label[96];
- if(!overlay){
+ if(!overlay.visible){
   title(55,103,40,"Live session",780);
   snprintf(label,sizeof label,"Room %.12s   /   Original ARCADIA demo",client.active_room);
   muted(58,157,17,label);
@@ -373,12 +390,12 @@ static void draw_arena(void){
  for(int i=0;i<peer_count;i++)if(peers[i].id!=client.user_id){
   int x=arena_canvas_x(peers[i].x),y=arena_canvas_y(peers[i].y)+8;
   diamond(x,y,10,83,220,193);snprintf(label,sizeof label,"P%d",peers[i].id);
-  if(!overlay)type(x+14,y-16,15,1,label,136,246,217,65);
+  if(!overlay.visible)type(x+14,y-16,15,1,label,136,246,217,65);
  }
  int mx=arena_canvas_x(local.x),my=arena_canvas_y(local.y)+8;
  diamond(mx,my,13,126,200,249);
- if(!overlay)type(mx+17,my-19,16,1,"YOU",225,250,255,80);
- if(!overlay){
+ if(!overlay.visible)type(mx+17,my-19,16,1,"YOU",225,250,255,80);
+ if(!overlay.visible){
  glass(900,195,327,380,0);
  type(922,210,15,1,"ACTIVE SESSION",141,204,224,280);
  snprintf(label,sizeof label,"%d",peer_count);
@@ -391,21 +408,7 @@ static void draw_arena(void){
  type(943,473,18,1,api.handle?"Ready":"Unavailable",186,238,242,245);
  button_key(58,598,"OPT","Session panel");button_key(338,598,"O","Lobby");muted(553,600,16,"D-pad to move");
  }
- if(overlay){
-  /* The session frame is localized; the surrounding scene remains visible. */
-  glass_alpha(316,145,648,417,1,116);
-  type(346,163,15,1,"ARCADIA NETWORK",151,216,234,570);
-  title(344,190,40,"Session panel",570);
-  line(345,252,932,252,65,115,138,190);
-  diamond(368,292,16,102,199,228);
-  type(399,273,24,1,client.name,239,250,255,511);
-  snprintf(label,sizeof label,"Room %.12s",client.active_room);
-  muted(400,311,17,label);
-  glass(345,359,274,91,0);glass(635,359,298,91,0);
-  snprintf(label,sizeof label,"%d",peer_count);title(363,366,35,label,225);muted(363,413,16,"Active snapshots");
-  snprintf(label,sizeof label,"%d",client.friends);title(655,366,35,label,225);muted(655,413,16,"Friends");
-  button_key(346,498,"OPT","Close panel");button_key(636,498,"O","Lobby");
- }
+ arcadia_overlay_draw(&overlay,&overlay_painter,&client,peer_count);
  footer("PS4 development preview  /  Original demo, not commercial game support");
 }
 /* Only the local standalone test host paints a scene. UI drawing does not
@@ -428,7 +431,7 @@ int main(int argc,char**argv){(void)argc;(void)argv;
  #else
  if(bridge_load(&api,"./arcadia_network.so")<0)snprintf(notice,sizeof notice,"ARCADIA test module missing or incompatible.");
  #endif
- arena_reset(&local);
+ arcadia_overlay_init(&overlay);arena_reset(&local);
  SDL_Window*w=SDL_CreateWindow("ARCADIA Network",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,W,H,0);if(!w){SDL_Quit();return 2;}
  SDL_Surface*surface=SDL_GetWindowSurface(w);if(!surface){SDL_DestroyWindow(w);SDL_Quit();return 3;}
  renderer=SDL_CreateSoftwareRenderer(surface);if(!renderer){SDL_DestroyWindow(w);SDL_Quit();return 4;}

@@ -2,7 +2,7 @@
 
 Independent multiplayer-network prototype inspired by community game-revival services. ARCADIA is not affiliated with Sony, Microsoft, or any game publisher. It uses its own API, users, sessions, and demo protocol. No official PSN/Xbox credentials, servers, games, proprietary libraries or assets are included.
 
-## Version 0.6.1 — development preview
+## Version 0.6.2 — development preview
 
 - Original 2026-inspired responsive ARCADIA web portal, with locally hosted artwork, account forms, room discovery/chat, friends, cloud saves and role-gated administration.
 - Python 3.12+ standard-library HTTP API with SQLite; no third-party dependencies.
@@ -74,3 +74,6 @@ Original diamond-inspired artwork, a proportional antialiased Manrope atlas (SIL
 
 ## Clear-glass layer (v0.6.1)
 The literal diamond photograph was removed from the active console UI. The UI draws a separately composited alpha layer: translucent card fills and independent silver outlines, with no full-screen opaque background or dimmer. The standalone test host uses the original ARCADIA scene beneath that layer. The session panel suppresses underlying network text to avoid collisions; the scene itself remains visible. This is native SDL composition within our own host; it does not create a transparent PS4 system-shell window or overlay other applications. The PRX ABI and network behavior are unchanged.
+
+## Quick panel and reusable overlay SDK (v0.6.2)
+The session's Options panel is a compact independent UI layer with Resume, five levels of transparency (including zero interior fill), and Return to lobby. A small portable overlay component emits bounded render commands into an explicitly cooperating host's frame and consumes only controls explicitly forwarded while open; it never clears or presents the host scene, installs system hooks, or accesses network credentials. The SDL2 test host uses this same component. Tests verify hidden no-op rendering, bounded commands, opacity, input and navigation. The panel is not yet a PS4 shell overlay: device-specific integration and firmware certification remain pending.
